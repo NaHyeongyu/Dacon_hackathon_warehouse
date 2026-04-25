@@ -477,3 +477,26 @@
 - 주요 결과: 직전 최고 `EXP-015` Public Score `10.2106043199` 대비 `-0.0039700529` 개선됐다. `EXP-012` 대비로는 `-0.0271870087`, `EXP-009` 대비로는 `-0.0444844079` 개선됐다.
 - 해석: EXP-016은 local scenario, layout stress, Public이 모두 같은 방향으로 개선됐으므로 현재 최고 기준 모델로 채택한다.
 - 다음 단계: 무작정 alpha를 더 올리기보다 EXP-016 기준 residual을 target band/time band/pressure band로 재진단하고, 남은 과소예측 구간만 선택적으로 강화한다.
+
+### EXP-016 이후 과감한 다음 방향 수립
+
+- 작업 내용: EXP-016 이후 점수 추가 개선을 위한 과감한 실험 방향을 정리했다.
+- 이유: EXP-015와 EXP-016에서 residual correction 강화가 Public 개선으로 이어졌지만, 개선폭이 작아지고 test p99/max가 올라가 전체 alpha 강화 반복은 위험해졌기 때문이다.
+- 변경한 파일: `docs/29_bold_next_direction.md`, `docs/brainstorming.md`, `docs/work_log.md`
+- 검증 여부: 문서 계획 단계라 모델 실행 검증은 없음.
+- 주요 내용: `EXP-017 residual diagnostics after EXP-016`, `EXP-018 selective aggressive residual booster`, `EXP-019 segment-wise residual scaling` 순서로 다음 실험 방향을 잡았다.
+- 해석: 다음 대폭 개선은 전체 row 보정 강화가 아니라 high residual/high pressure/high prediction row만 고르는 selective correction에서 나올 가능성이 높다.
+- 다음 단계: EXP-016 OOF residual을 target band, prediction band, pressure band, time index 기준으로 재진단하는 스크립트를 구현한다.
+
+### EXP-018 selective aggressive residual booster 구현 및 루트 활성화
+
+- 작업 내용: EXP-016 예측을 기준으로 residual prediction, base prediction, pressure, time gate를 모두 통과한 row에만 추가 양의 residual 보정을 적용하는 EXP-018 실험을 구현하고 실행했다.
+- 이유: EXP-016이 Public에서 개선됐지만 개선폭이 작고 test p99/max가 상승했으므로, 전체 alpha 강화 대신 남은 고지연 과소예측 후보만 좁게 보정하기 위해서다.
+- 변경한 파일: `scripts/selective_aggressive_residual_booster_experiment.py`, `Makefile`, `docs/30_selective_aggressive_residual_booster_results.md`, `docs/29_bold_next_direction.md`, `docs/brainstorming.md`, `docs/work_log.md`, `docs/14_mathematical_formulation.md`, `README.md`, `agent.md`
+- 생성한 결과 파일: `reports/selective_aggressive_residual_booster_summary.csv`, `reports/selective_aggressive_residual_booster_summary.json`, `reports/selective_aggressive_residual_booster_summary.md`, `outputs/submissions/submission_exp018_selective_aggressive_residual_booster.csv`
+- 검증 여부: `make selective-aggressive-booster`, EXP-016 재구성 예측과 기존 EXP-016 제출 파일 동일성 확인, 제출 파일 행 수/컬럼/ID 순서/결측/음수 sanity check를 실행했다.
+- 주요 결과: 선택 후보는 `rq90_b40_pack_pressureq75_t20_bt0.50_cap8`이다. EXP-016 대비 scenario MAE는 `8.750421 -> 8.749363`으로 `-0.001058` 개선됐고, layout stress는 `8.783284 -> 8.781616`으로 `-0.001668` 개선됐다.
+- 선택 범위: train selected rate는 `0.005048`, test selected rate는 `0.008340`이며 test 기준 `417`개 row만 변경했다.
+- 제출 파일 상태: 루트 `submission.csv`를 `outputs/submissions/submission_exp018_selective_aggressive_residual_booster.csv`와 동일하게 전환했다. SHA-256은 `585e98c859a5df79ec3a14c4c72e0e115f1323ea47686d13d7fd65a86601672a`이다.
+- 해석: local scenario와 layout stress가 동시에 개선됐고 gate가 매우 좁아 제출할 가치는 있다. 다만 개선폭이 작고 test p99 `57.067927`, max `90.091449`로 EXP-016보다 상승했으므로, Public 확인 전까지 확인된 최고 기준은 EXP-016으로 유지한다.
+- 다음 단계: 현재 루트 `submission.csv`를 데이콘에 제출하고 Public Score를 공유받는다. 악화되면 EXP-016 제출 파일로 되돌리고, 개선되면 EXP-018을 새 기준으로 채택한다.

@@ -1153,3 +1153,72 @@ sanity check:
 보류:
 
 - 전체 row에 적용되는 alpha 강화만 반복하는 방식은 Private 리스크가 빠르게 커질 수 있어 보류한다.
+
+### EXP-016 이후 과감한 다음 방향
+
+논의한 질문:
+
+- 점수를 더 잘 받기 위해 EXP-016 이후에는 어떤 과감한 방향을 잡을 것인가?
+- residual correction 강화가 Public에서 계속 먹혔으니, 더 강하게 밀어도 되는가?
+
+현재 판단:
+
+- EXP-015와 EXP-016이 모두 Public에서 개선됐으므로 residual correction 방향은 맞다.
+- 하지만 EXP-016의 개선폭은 작아졌고 test p99/max가 올라갔다.
+- 전체 row에 alpha를 더 높이는 방식은 Private 리스크가 빠르게 커질 수 있다.
+- 다음 개선은 "어떤 row에 더 강한 보정을 넣을지"를 잘 고르는 데서 나올 가능성이 높다.
+
+과감한 후보:
+
+- `H1 Selective Aggressive Residual Booster`: residual prediction, base prediction, pressure, time 조건을 모두 만족하는 row에만 추가 양의 보정 적용.
+- `H2 Segment-Wise Residual Scaling`: low prediction band는 보수적 alpha, high pressure/high prediction band는 공격적 alpha 적용.
+- `H3 Residual Model Diversity Ensemble`: compact_l1 외 l2/quantile residual prediction을 ranking signal로 섞음.
+- `H4 Layout/Pressure Cluster Calibration`: layout 구조 cluster와 pressure regime별 residual scaling.
+- `H5 Future Row Context`: 점수 개선 가능성은 크지만 현재 시점 예측 문제와 충돌하므로 별도 합의 전까지 보류.
+
+결정:
+
+- 바로 전체 alpha를 더 올리지 않는다.
+- 먼저 EXP-016 기준 OOF residual을 다시 진단한다.
+- 다음 구현 후보는 `EXP-017 residual diagnostics after EXP-016`이다.
+- 그 다음은 `EXP-018 selective aggressive residual booster`로 간다.
+
+채택 기준:
+
+- EXP-016 대비 scenario MAE `-0.002` 이상 개선을 1차 목표로 둔다.
+- layout stress는 `+0.001`보다 많이 악화되면 보류한다.
+- test p99는 우선 `65` 이하, test max는 `100` 이하를 hard risk line으로 둔다.
+- low5 delta가 크게 악화되면 제출하지 않는다.
+
+### EXP-018 Selective Aggressive Residual Booster 결과 판단
+
+논의한 질문:
+
+- EXP-016에서 전체 alpha를 더 올리지 않고, 고지연 과소예측 가능성이 높은 일부 row만 더 보정하면 개선될까?
+- residual prediction, base prediction, pressure, time gate를 동시에 쓰면 false positive 비용을 충분히 줄일 수 있을까?
+
+가설:
+
+- EXP-016 이후에도 high pressure, high base prediction, late time 구간에는 양의 residual이 남아 있을 가능성이 높다.
+- 추가 보정 대상 row를 1% 안팎으로 제한하면 test p99/max 상승을 감수하면서도 MAE 개선 가능성이 있다.
+
+실험 결과:
+
+- 선택 후보는 `rq90_b40_pack_pressureq75_t20_bt0.50_cap8`이다.
+- 조건은 residual prediction q90 이상, EXP-016 예측값 `40` 이상, `pack_pressure` q75 이상, `scenario_time_idx >= 20`, beta `0.50`, 추가 cap `8`이다.
+- EXP-016 대비 scenario MAE는 `8.750421 -> 8.749363`, `-0.001058` 개선됐다.
+- EXP-016 대비 layout stress delta는 `-0.001668`이다.
+- train selected rate는 `0.005048`, test selected rate는 `0.008340`이다.
+- test p99는 `56.345601 -> 57.067927`, test max는 `86.091449 -> 90.091449`로 상승했다.
+
+현재 판단:
+
+- local scenario와 layout stress가 같은 방향으로 개선됐으므로 제출 후보로 쓸 수 있다.
+- 개선폭은 기대한 `-0.002`에는 못 미친다.
+- gate가 매우 좁아 리스크는 제한적이지만, p99/max가 상승했으므로 Public 확인 전까지 최고 기준 모델은 EXP-016이다.
+
+결정:
+
+- `outputs/submissions/submission_exp018_selective_aggressive_residual_booster.csv`를 루트 `submission.csv`로 활성화한다.
+- Public Score가 개선되면 EXP-018을 기준 모델로 채택한다.
+- Public Score가 악화되면 EXP-016으로 되돌리고, 다음은 `EXP-019 segment-wise residual scaling` 또는 residual model diversity로 이동한다.

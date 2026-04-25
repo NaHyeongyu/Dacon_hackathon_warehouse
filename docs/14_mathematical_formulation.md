@@ -905,3 +905,99 @@ EXP-015 대비 Public 개선폭:
 ```
 
 현재 확인된 최고 Public Score는 EXP-016의 `10.2066342670`이다.
+
+## EXP-018 Selective Aggressive Residual Booster
+
+EXP-018은 EXP-016을 기준 예측으로 두고, 고지연 과소예측 가능성이 높은 row에만 추가 양의 residual correction을 적용한다.
+
+기준 예측:
+
+```math
+\hat{y}^{base}_i
+=
+\hat{y}^{EXP016}_i
+```
+
+residual model 예측:
+
+```math
+\hat{r}_i
+=
+h(z_i)
+```
+
+선택 gate:
+
+```math
+g_i
+=
+1[\hat{r}_i \ge Q_{0.90}(\hat{r})]
+\cdot
+1[\hat{y}^{EXP016}_i \ge 40]
+\cdot
+1[pack\_pressure_i \ge Q_{0.75}(pack\_pressure)]
+\cdot
+1[scenario\_time\_idx_i \ge 20]
+```
+
+추가 correction:
+
+```math
+b_i
+=
+0.50
+\cdot
+clip(\max(0, \hat{r}_i), 0, 8)
+\cdot
+g_i
+```
+
+최종 예측:
+
+```math
+\hat{y}^{EXP018}_i
+=
+\max(0, \hat{y}^{EXP016}_i + b_i)
+```
+
+채택 후보:
+
+```text
+candidate = rq90_b40_pack_pressureq75_t20_bt0.50_cap8
+```
+
+EXP-016 대비 local 개선폭:
+
+```math
+\Delta_{scenario}
+=
+8.749363 - 8.750421
+=
+-0.001058
+```
+
+EXP-016 대비 layout stress 개선폭:
+
+```math
+\Delta_{layout}
+=
+8.781616 - 8.783284
+=
+-0.001668
+```
+
+선택 비율:
+
+```text
+train_selected_rate = 0.005048
+test_selected_rate = 0.008340
+test_changed_rows = 417 / 50000
+```
+
+현재 루트 `submission.csv`는 EXP-018 selective aggressive residual booster 결과다.
+
+```text
+sha256 = 585e98c859a5df79ec3a14c4c72e0e115f1323ea47686d13d7fd65a86601672a
+```
+
+EXP-018의 Public Score는 아직 미확인이다. 현재 확인된 최고 Public Score는 EXP-016의 `10.2066342670`이다.

@@ -240,9 +240,17 @@ make refined-residual-stacking
 
 결과는 `reports/refined_residual_stacking_summary.*`와 `outputs/submissions/submission_exp016_refined_residual_stacking.csv`에 저장됩니다. 루트 `submission.csv`는 검증 후 EXP-016 후보 파일과 동일하게 전환했습니다.
 
+`EXP-018`에서 EXP-016 예측을 기준으로 high residual, high prediction, high pressure, late time row에만 추가 양의 보정을 적용합니다.
+
+```bash
+make selective-aggressive-booster
+```
+
+결과는 `reports/selective_aggressive_residual_booster_summary.*`와 `outputs/submissions/submission_exp018_selective_aggressive_residual_booster.csv`에 저장됩니다. 루트 `submission.csv`는 검증 후 EXP-018 후보 파일과 동일하게 전환했습니다.
+
 ## 다음 단계
 
-1. 현재 루트의 `submission.csv`는 `EXP-016 refined residual stacking` 제출 후보입니다.
+1. 현재 루트의 `submission.csv`는 `EXP-018 selective aggressive residual booster` 제출 후보입니다.
 2. 현재 최고 Public Score 기준 모델은 `EXP-016 refined residual stacking`이며, 점수는 `10.2066342670`입니다.
 3. 직전 최고 `EXP-009`는 local scenario MAE `8.792140`, layout holdout MAE `8.798772`, Public Score `10.2511186749`였습니다.
 4. `EXP-010` 잔차 진단 결과, 실제 지연 `50분 이상` tail이 전체 MAE의 약 `4.141610 / 8.792140`을 차지하며 가장 큰 오차 원인입니다.
@@ -255,4 +263,5 @@ make refined-residual-stacking
 11. EXP-015 Public Score는 `10.2106043199`로 EXP-012 대비 `-0.0232169558` 개선되어 현재 기준 모델로 채택합니다.
 12. EXP-016 refined residual stacking은 EXP-015 대비 scenario MAE `8.752667 -> 8.750421`, layout stress delta `-0.001936`으로 추가 개선되어 제출 후보로 활성화했습니다.
 13. EXP-016 Public Score는 `10.2066342670`로 EXP-015 대비 `-0.0039700529` 개선되어 현재 기준 모델로 채택합니다.
-14. 다음 액션은 EXP-016 기준 residual을 다시 진단해, 추가 강화가 필요한 구간만 좁혀서 실험하는 것입니다.
+14. EXP-018 selective aggressive residual booster는 EXP-016 대비 scenario MAE `8.750421 -> 8.749363`, layout stress delta `-0.001668`로 소폭 개선되어 제출 후보로 활성화했습니다.
+15. 다음 액션은 현재 루트 `submission.csv`를 제출해 Public Score를 확인하는 것입니다. 악화되면 EXP-016으로 되돌리고, 개선되면 EXP-018을 새 기준으로 채택합니다.
