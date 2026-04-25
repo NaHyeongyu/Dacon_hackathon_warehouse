@@ -336,3 +336,144 @@
 - 제출 파일 상태: 현재 루트 `submission.csv`는 `outputs/submissions/submission_exp009_fs04_core15_l1_seed_ensemble.csv`와 동일하다.
 - 해석: 로컬 검증상 제출 가치가 있다. 다만 test p99가 `43.384004 -> 44.153254`로 올라가 Public에서는 미세하게 흔들릴 수 있다.
 - 다음 단계: 현재 `submission.csv`를 제출하고 Public Score를 확인한다.
+
+### EXP-009 Public Score 리뷰
+
+- 작업 내용: 사용자가 공유한 `EXP-009 FS-04 core15 + regression_l1 seed ensemble` Public Score `10.2511186749`를 기록했다.
+- 이유: core15 후보의 로컬 소폭 개선이 실제 Public에서도 이어지는지 확인하고, 기준 모델 채택 여부를 결정하기 위해서다.
+- 변경한 파일: `docs/17_core15_seed_ensemble_results.md`, `docs/brainstorming.md`, `docs/work_log.md`, `docs/14_mathematical_formulation.md`, `README.md`
+- 검증 여부: 문서 기록 작업으로 별도 실행 검증은 없음.
+- 주요 결과: 기존 최고 `EXP-007` Public `10.2519772928` 대비 `-0.0008586179` 개선됐다.
+- 해석: 개선폭은 매우 작지만, local/layout/Public 방향이 모두 일치했으므로 EXP-009를 새 기준 모델로 채택한다.
+- 다음 단계: core15 기준 objective/blending 재검증을 검토하되, Public 개선폭이 작으므로 제출 후보를 보수적으로 선별한다.
+
+### 다음 대폭 개선 플랜 수립
+
+- 작업 내용: EXP-009 이후 대폭 개선 가능성이 있는 구조 실험 후보와 실행 순서를 정리했다.
+- 이유: Public 개선폭이 매우 작아진 상태라, 단순 제출 반복보다 남은 오차 구조를 진단하고 큰 후보부터 검증해야 하기 때문이다.
+- 변경한 파일: `docs/18_next_big_improvement_plan.md`, `docs/brainstorming.md`, `docs/work_log.md`
+- 검증 여부: 문서 계획 단계라 실행 검증은 없음.
+- 주요 내용: error diagnostics, OOF residual correction, tail-aware two-stage model, time-index calibration, core15 objective 재검증, layout clustering, missing indicator를 우선순위로 정리했다.
+- 다음 단계: `EXP-010 error diagnostics`를 구현해 현재 기준 모델의 residual을 분해한다.
+
+### EXP-010 error diagnostics 구현 및 실행
+
+- 작업 내용: 현재 기준 모델 `EXP-009 FS-04 core15 + regression_l1 seed ensemble`의 OOF residual을 target band, time index, pressure feature band, scenario, test shift 기준으로 분해하는 진단 스크립트를 구현하고 실행했다.
+- 이유: Public 개선폭이 매우 작아진 상태라, 다음 대폭 개선 실험을 tail, time calibration, residual correction 중 어디로 갈지 수치로 결정하기 위해서다.
+- 변경한 파일: `scripts/error_diagnostics.py`, `Makefile`, `docs/19_error_diagnostics.md`, `docs/brainstorming.md`, `docs/work_log.md`, `README.md`
+- 생성한 결과 파일: `reports/error_diagnostics_summary.csv`, `reports/error_diagnostics_summary.json`, `reports/error_diagnostics_summary.md`, `reports/error_diagnostics_oof.csv`, `reports/error_diagnostics_scenario_summary.csv`, `reports/error_diagnostics_test_shift.csv`
+- 검증 여부: `py_compile`, `make error-diagnostics`를 실행했다. 루트 `submission.csv`는 `outputs/submissions/submission_exp009_fs04_core15_l1_seed_ensemble.csv`와 SHA-256이 동일함을 확인했다.
+- 주요 결과: OOF MAE는 `8.792140`, 전체 bias `prediction - target`은 `-3.600079`이었다. 실제 지연 `[50,inf)` 구간은 전체 row의 `7.952%`지만 MAE `52.082622`, 전체 MAE 기여도 `4.141610`으로 가장 큰 오차 원인이다.
+- 해석: 현재 모델은 저지연 구간을 약간 과대예측하면서 고지연 tail을 크게 과소예측한다. 따라서 전역 scale 보정보다 tail probability 기반 보정이 적합하다.
+- 다음 단계: `EXP-011 tail-aware two-stage correction`을 구현해 tail classifier/regressor와 gated correction을 검증한다.
+
+### EXP-011 tail-aware two-stage correction 구현 및 실행
+
+- 작업 내용: `EXP-009` 기준 OOF/test prediction 위에 tail classifier와 tail-only regressor를 학습해 gated correction을 적용하는 실험을 구현하고 실행했다.
+- 이유: `EXP-010`에서 실제 지연 `50분 이상` tail이 가장 큰 오차 원인으로 확인됐기 때문에, 전체 scale 보정이 아니라 tail 후보 row에만 보정을 적용할 수 있는지 검증하기 위해서다.
+- 변경한 파일: `scripts/tail_aware_experiment.py`, `Makefile`, `docs/20_tail_aware_results.md`, `docs/brainstorming.md`, `docs/work_log.md`, `README.md`
+- 생성한 결과 파일: `reports/tail_aware_summary.csv`, `reports/tail_aware_summary.json`, `reports/tail_aware_summary.md`
+- 검증 여부: `py_compile`, `make tail-aware`를 실행했다. 보수 게이트를 통과한 후보가 없어 EXP-011 제출 파일은 생성하지 않았고, 루트 `submission.csv`는 기존 EXP-009 파일과 SHA-256이 동일함을 확인했다.
+- 주요 결과: 가장 좋은 후보 `tau60_regression_l1_a0.05`도 scenario MAE `8.792140 -> 8.794652`로 `+0.002512` 악화됐다. `target >= 50` MAE는 `-0.456753` 개선됐지만, `target < 5` MAE가 `+0.145398` 악화됐다.
+- 해석: tail 문제는 맞지만 classifier probability를 그대로 곱하는 보정은 false positive correction이 너무 넓게 퍼진다. tail 개선 기여보다 저지연 구간 악화 기여가 더 크다.
+- 다음 단계: 보정 대상 row를 `probability cutoff`, `base prediction cutoff`, `pressure quantile`로 더 좁히는 selective gate 또는 bin별 residual median calibration을 검증한다.
+
+### EXP-012 selective tail gate 구현 및 실행
+
+- 작업 내용: `EXP-011`의 tail classifier/regressor 출력을 사용하되, `probability cutoff`, `base prediction cutoff`, `pressure quantile`을 모두 만족하는 row에만 hard/probability correction을 적용하는 selective gate 실험을 구현하고 실행했다.
+- 이유: EXP-011에서 tail 보정 방향은 일부 효과가 있었지만 false positive correction이 넓게 퍼져 전체 MAE가 악화됐기 때문에, 보정 대상을 더 좁혀야 했다.
+- 변경한 파일: `scripts/selective_tail_gate_experiment.py`, `Makefile`, `docs/21_selective_tail_gate_results.md`, `docs/14_mathematical_formulation.md`, `docs/brainstorming.md`, `docs/work_log.md`, `README.md`
+- 생성한 결과 파일: `reports/selective_tail_gate_summary.csv`, `reports/selective_tail_gate_summary.json`, `reports/selective_tail_gate_summary.md`, `outputs/submissions/submission_exp012_selective_tail_gate.csv`
+- 검증 여부: `py_compile`, import smoke test, `make selective-tail-gate`, 제출 파일 행 수/ID 순서/결측/음수 sanity check를 실행했다.
+- 구현 조정: 최초 선택 기준이 `test_selected_rate=0` 후보를 통과시켜 실질적으로 예측값이 변하지 않는 파일을 만들었다. 이후 `test_selected_rate > 0` 조건을 추가하고 재실행했다.
+- 주요 결과: 선택 후보는 `tau45_regression_l1_p0.35_b25_orders_per_pack_stationq90_a0.10_hard`이다. scenario MAE는 `8.792140 -> 8.779961`로 `-0.012179` 개선됐고, layout stress MAE는 `8.832514 -> 8.815674`로 `-0.016840` 개선됐다.
+- 제출 파일 상태: EXP-012 후보 파일은 test `3,727`행(`7.454%`)을 보정한다. 평균 보정은 `+0.310326`, p99 보정은 `+6.323255`, max 보정은 `+11.229032`이다. 루트 `submission.csv`는 기존 EXP-009와 동일하게 유지했다.
+- 해석: local/layout 기준 제출해볼 만한 후보지만, `target < 5` 구간 MAE가 `+0.104112` 악화되는 리스크가 있어 EXP-009를 바로 대체하지 않는다.
+- 다음 단계: 사용자가 `outputs/submissions/submission_exp012_selective_tail_gate.csv`를 제출하고 Public Score를 공유하면, selective gate 채택 또는 bin별 residual calibration 이동을 결정한다.
+
+### EXP-012 제출 파일 활성화
+
+- 작업 내용: 루트 `submission.csv`를 `outputs/submissions/submission_exp012_selective_tail_gate.csv`와 동일하게 전환했다.
+- 이유: 사용자가 다음 작업 진행과 제출을 요청했고, EXP-012는 local scenario와 layout stress가 동시에 개선된 제출 후보이기 때문이다.
+- 변경한 파일: `submission.csv`, `README.md`, `docs/21_selective_tail_gate_results.md`, `docs/brainstorming.md`, `docs/work_log.md`
+- 검증 여부: SHA-256 일치, 제출 파일 행 수 `50,000`, 컬럼 수 `2`, sample submission ID 순서 일치, 결측 `0`, 음수 `0`을 확인했다.
+- 주요 결과: 루트 `submission.csv`의 SHA-256은 `e188a8c90d04f5ba83929a0609058522bc4009f17c7b5563bf9662cd215e34b0`이며 EXP-012 후보 파일과 동일하다.
+- 다음 단계: 루트 `submission.csv`를 데이콘에 제출하고 Public Score를 공유받은 뒤, EXP-012 채택 여부를 결정한다.
+
+### EXP-012 Public Score 리뷰
+
+- 작업 내용: 사용자가 공유한 `EXP-012 selective tail gate` Public Score `10.2338212757`을 기록했다.
+- 이유: selective tail gate가 실제 Public에서도 개선되는지 확인하고 기준 모델 채택 여부를 결정하기 위해서다.
+- 변경한 파일: `docs/22_exp012_public_review.md`, `docs/21_selective_tail_gate_results.md`, `docs/14_mathematical_formulation.md`, `docs/brainstorming.md`, `docs/work_log.md`, `README.md`
+- 검증 여부: Public Score 기록 및 개선폭 계산. 별도 코드 실행 검증은 없음.
+- 주요 결과: 직전 최고 `EXP-009` Public Score `10.2511186749` 대비 `-0.0172973992` 개선됐다.
+- 해석: EXP-012는 local scenario, layout stress, Public이 모두 같은 방향으로 개선됐으므로 현재 최고 기준 모델로 채택한다.
+- 다음 단계: EXP-012 주변부 selective gate 탐색을 진행한다. 우선 후보는 `orders_per_pack_station q85/q90/q92/q95`, `p_tail 0.30/0.35/0.40`, `base_pred 23/25/27/30`, `alpha 0.07/0.10/0.13`이다.
+
+### EXP-013 refined selective tail gate 구현 및 실행
+
+- 작업 내용: EXP-012 주변부를 좁게 탐색하는 `refined selective tail gate` 실험을 구현하고 실행했다.
+- 이유: EXP-012가 Public에서 개선됐으므로, 같은 구조에서 cutoff와 alpha를 미세 조정하면 추가 개선 가능성이 있는지 확인하기 위해서다.
+- 변경한 파일: `scripts/refined_selective_tail_gate_experiment.py`, `Makefile`, `docs/23_refined_selective_tail_gate_results.md`, `docs/brainstorming.md`, `docs/work_log.md`, `README.md`
+- 생성한 결과 파일: `reports/refined_selective_tail_gate_summary.csv`, `reports/refined_selective_tail_gate_summary.json`, `reports/refined_selective_tail_gate_summary.md`
+- 검증 여부: `py_compile`, import smoke test, `make refined-selective-tail-gate`를 실행했다.
+- 주요 결과: best scenario 후보는 `tau45_regression_l1_p0.35_b23_orders_per_pack_stationq90_a0.13_hard`였고, EXP-012 대비 scenario MAE `-0.001223`, layout stress `-0.002053` 개선을 보였다.
+- 해석: local/layout은 소폭 좋아졌지만 `target < 5` 비용이 EXP-012보다 커지고 test p99가 `50.084304 -> 51.848419`로 상승했다. 개선폭 대비 tail 상승 리스크가 커서 제출 후보로 채택하지 않는다.
+- 제출 파일 상태: EXP-013 제출 파일은 생성하지 않았다. 루트 `submission.csv`는 EXP-012로 유지한다.
+- 다음 단계: tail post-correction 주변부 반복보다 `EXP-014 bin residual median calibration`을 검토한다.
+
+### EXP-014 bin residual calibration 구현 및 실행
+
+- 작업 내용: EXP-012 OOF/test 예측을 재구성한 뒤 prediction band, `orders_per_pack_station` pressure bin, scenario time group별 residual median correction을 검증하는 실험을 구현하고 실행했다.
+- 이유: EXP-013처럼 tail correction을 더 세게 미는 방식은 리스크 대비 개선폭이 작았고, EXP-012 이후에도 예측 구간/시간/압력별 체계적 residual이 남아 있을 가능성이 있었기 때문이다.
+- 변경한 파일: `scripts/bin_residual_calibration_experiment.py`, `Makefile`, `docs/24_bin_residual_calibration_results.md`, `docs/14_mathematical_formulation.md`, `docs/brainstorming.md`, `docs/work_log.md`, `README.md`
+- 생성한 결과 파일: `reports/bin_residual_calibration_summary.csv`, `reports/bin_residual_calibration_summary.json`, `reports/bin_residual_calibration_summary.md`, `outputs/submissions/submission_exp014_bin_residual_calibration.csv`
+- 검증 여부: `py_compile`, `make bin-residual-calibration`, EXP-012 재구성 예측과 기존 EXP-012 제출 파일 동일성 확인, 제출 파일 행 수/컬럼/ID 순서/결측/음수 sanity check를 실행했다.
+- 주요 결과: 선택 후보는 `pred_orders_time_s0.75_cap3.0`이다. EXP-012 대비 scenario MAE는 `8.779961 -> 8.773926`으로 `-0.006035` 개선됐고, layout stress delta는 `-0.004959`, low5 delta는 `-0.061545`였다.
+- 제출 파일 상태: 루트 `submission.csv`를 `outputs/submissions/submission_exp014_bin_residual_calibration.csv`와 동일하게 전환했다. SHA-256은 `2ddebbfc1ca4d3952e2e1ae3e562be1c35f6e079b7763800083d37e1c767564f`이다.
+- 해석: local scenario, layout stress, 저지연 구간이 모두 개선되고 test p99 상승이 `+0.020994`로 작아 제출 가치가 있다. 다만 거의 모든 row가 작은 보정을 받기 때문에 Public/Private 분포가 train residual 구조와 다르면 손해가 날 수 있다.
+- 다음 단계: 현재 루트 `submission.csv`를 데이콘에 제출하고 Public Score를 공유받는다. 악화되면 EXP-012 파일로 되돌리고, 개선되면 EXP-014를 새 기준으로 채택한다.
+
+### EXP-015 residual stacking 구현 및 실행
+
+- 작업 내용: EXP-014 예측을 기준으로 OOF residual을 학습하는 2차 LightGBM residual stacking 실험을 구현하고 실행했다.
+- 이유: EXP-014의 bin median correction은 안정적이지만 단순한 구간별 보정이라, 남은 비선형 residual 구조를 충분히 잡지 못할 가능성이 있었기 때문이다.
+- 변경한 파일: `scripts/residual_stacking_experiment.py`, `Makefile`, `docs/25_residual_stacking_results.md`, `docs/brainstorming.md`, `docs/work_log.md`, `docs/14_mathematical_formulation.md`, `README.md`, `agent.md`
+- 생성한 결과 파일: `reports/residual_stacking_summary.csv`, `reports/residual_stacking_summary.json`, `reports/residual_stacking_summary.md`, `outputs/submissions/submission_exp015_residual_stacking.csv`
+- 검증 여부: `py_compile`, `make residual-stacking`, EXP-014 재구성 예측과 기존 EXP-014 제출 파일 동일성 확인, 제출 파일 행 수/컬럼/ID 순서/결측/음수 sanity check를 실행했다.
+- 주요 결과: 선택 후보는 `compact_l1_a0.75_cap8_16`이다. EXP-014 대비 scenario MAE는 `8.773926 -> 8.752667`로 `-0.021258` 개선됐고, layout stress는 `8.810715 -> 8.785220`으로 `-0.025495` 개선됐다.
+- 제출 파일 상태: 루트 `submission.csv`를 `outputs/submissions/submission_exp015_residual_stacking.csv`와 동일하게 전환했다. SHA-256은 `391dc82f0c0baea7e2ee92935fa13128ce6af3aa45e90a518e64416460caea79`이다.
+- 해석: EXP-015는 최근 실험 중 local/layout 동시 개선폭이 가장 크다. 다만 test p99가 `54.260126`, max가 `82.674619`로 EXP-014보다 상승하므로 Public 확인 전까지 확인된 최고 Public은 EXP-012로 유지한다.
+- 다음 단계: 현재 루트 `submission.csv`를 데이콘에 제출하고 Public Score를 공유받는다. 개선되면 residual stacking 계열을 기준으로 채택하고, 악화되면 EXP-014 또는 EXP-012로 되돌린다.
+
+### EXP-015 Public Score 리뷰
+
+- 작업 내용: 사용자가 공유한 `EXP-015 residual stacking` Public Score `10.2106043199`를 기록했다.
+- 이유: residual stacking이 실제 Public에서도 개선되는지 확인하고 기준 모델 채택 여부를 결정하기 위해서다.
+- 변경한 파일: `docs/26_exp015_public_review.md`, `README.md`, `agent.md`, `docs/brainstorming.md`, `docs/work_log.md`, `docs/14_mathematical_formulation.md`, `docs/25_residual_stacking_results.md`
+- 검증 여부: Public Score 기록 및 개선폭 계산. 별도 모델 실행 검증은 없음.
+- 주요 결과: 직전 최고 `EXP-012` Public Score `10.2338212757` 대비 `-0.0232169558` 개선됐다. `EXP-009` 대비로는 `-0.0405143550` 개선됐다.
+- 해석: EXP-015는 local scenario, layout stress, Public이 모두 같은 방향으로 개선됐으므로 현재 최고 기준 모델로 채택한다.
+- 다음 단계: EXP-015 주변부 residual stacking을 보수적으로 탐색한다. 우선순위는 `compact_l1` shrinkage/cap 미세 조정, residual feature ablation, EXP-015 기준 residual 재진단이다.
+
+### EXP-016 refined residual stacking 구현 및 실행
+
+- 작업 내용: EXP-015에서 효과가 확인된 `compact_l1` residual model을 고정하고, alpha와 residual cap을 더 강하게 촘촘히 탐색하는 EXP-016 실험을 구현하고 실행했다.
+- 이유: EXP-015가 Public에서 개선됐기 때문에, residual correction을 조금 더 강화하면 추가 개선 가능성이 있다고 판단했기 때문이다.
+- 변경한 파일: `scripts/refined_residual_stacking_experiment.py`, `Makefile`, `docs/27_refined_residual_stacking_results.md`, `docs/brainstorming.md`, `docs/work_log.md`, `README.md`, `agent.md`
+- 생성한 결과 파일: `reports/refined_residual_stacking_summary.csv`, `reports/refined_residual_stacking_summary.json`, `reports/refined_residual_stacking_summary.md`, `outputs/submissions/submission_exp016_refined_residual_stacking.csv`
+- 검증 여부: `py_compile`, `make refined-residual-stacking`, EXP-015 후보 재현성 확인, 제출 파일 행 수/컬럼/ID 순서/결측/음수 sanity check를 실행했다.
+- 주요 결과: 선택 후보는 `compact_l1_a1.10_cap12_24`이다. EXP-015 대비 scenario MAE는 `8.752667 -> 8.750421`로 `-0.002246` 개선됐고, layout stress는 `8.785220 -> 8.783284`로 `-0.001936` 개선됐다.
+- 제출 파일 상태: 루트 `submission.csv`를 `outputs/submissions/submission_exp016_refined_residual_stacking.csv`와 동일하게 전환했다. SHA-256은 `6b211a32802227f76541dce7fbffa6444c5caf90cb2e0287a33bceb79c6250a6`이다.
+- 해석: EXP-016은 local/layout이 동시에 개선되어 제출 후보로 채택한다. 다만 개선폭은 작고 test p99 `56.345601`, max `86.091449`로 EXP-015보다 상승했으므로 Public 확인 전까지 최고 기준은 EXP-015로 유지한다.
+- 다음 단계: 현재 루트 `submission.csv`를 데이콘에 제출하고 Public Score를 공유받는다. 악화되면 EXP-015로 되돌린다.
+
+### EXP-016 Public Score 리뷰
+
+- 작업 내용: 사용자가 공유한 `EXP-016 refined residual stacking` Public Score `10.206634267`을 기록했다.
+- 이유: EXP-016의 강화된 residual correction이 실제 Public에서도 개선되는지 확인하고 기준 모델 채택 여부를 결정하기 위해서다.
+- 변경한 파일: `docs/28_exp016_public_review.md`, `README.md`, `agent.md`, `docs/brainstorming.md`, `docs/work_log.md`, `docs/14_mathematical_formulation.md`, `docs/27_refined_residual_stacking_results.md`
+- 검증 여부: Public Score 기록 및 개선폭 계산. 별도 모델 실행 검증은 없음.
+- 주요 결과: 직전 최고 `EXP-015` Public Score `10.2106043199` 대비 `-0.0039700529` 개선됐다. `EXP-012` 대비로는 `-0.0271870087`, `EXP-009` 대비로는 `-0.0444844079` 개선됐다.
+- 해석: EXP-016은 local scenario, layout stress, Public이 모두 같은 방향으로 개선됐으므로 현재 최고 기준 모델로 채택한다.
+- 다음 단계: 무작정 alpha를 더 올리기보다 EXP-016 기준 residual을 target band/time band/pressure band로 재진단하고, 남은 과소예측 구간만 선택적으로 강화한다.

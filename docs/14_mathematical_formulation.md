@@ -484,18 +484,34 @@ layout holdout 개선폭:
 -0.016499
 ```
 
-## 현재 제출 후보
+Public Score:
 
-현재 루트 `submission.csv`는 아래 모델의 결과다.
+```math
+Public_{EXP009} = 10.2511186749
+```
+
+EXP-007 대비 Public 개선폭:
+
+```math
+\Delta_{Public}
+=
+10.2511186749 - 10.2519772928
+=
+-0.0008586179
+```
+
+## EXP-009 Core15 Seed Ensemble
+
+EXP-009 기준 예측은 아래 모델의 결과다.
 
 ```text
 EXP-009 FS-04 core15 operation + layout + queue ratio + scenario time context
 objective = regression_l1
 seed ensemble = [42, 2024, 2025, 3407, 777]
-Public Score = TBD
+Public Score = 10.2511186749
 ```
 
-현재 최고 Public Score는 아래 모델이다.
+이전 최고 Public Score는 아래 모델이다.
 
 ```text
 EXP-007 FS-04 full operation + layout + queue ratio + scenario time context
@@ -518,3 +534,374 @@ f_{r,k}^{FS04\_core15,L1}(x_i)
 \right]
 \right)
 ```
+
+## EXP-012 Selective Tail Gate
+
+EXP-012는 기준 예측값을 직접 새 모델로 대체하지 않고, 선택된 tail 후보 row에만 양의 보정을 적용한다.
+
+tail 확률:
+
+```math
+p_i = P(y_i \ge \tau | x_i)
+```
+
+tail 전용 회귀 예측:
+
+```math
+\hat{y}^{tail}_i = f_{tail}(x_i)
+```
+
+선택 gate:
+
+```math
+g_i =
+1[p_i \ge c_p]
+\cdot
+1[\hat{y}^{base}_i \ge c_b]
+\cdot
+1[pressure_i \ge c_{pressure}]
+```
+
+최종 보정:
+
+```math
+\hat{y}^{final}_i
+=
+\hat{y}^{base}_i
++
+\alpha g_i
+\max(0, \hat{y}^{tail}_i - \hat{y}^{base}_i)
+```
+
+채택 후보:
+
+```text
+tau = 45
+c_p = 0.35
+c_b = 25
+pressure = orders_per_pack_station >= train q90
+alpha = 0.10
+weight = hard gate
+```
+
+local 개선폭:
+
+```math
+\Delta_{scenario}
+=
+8.779961 - 8.792140
+=
+-0.012179
+```
+
+layout stress 개선폭:
+
+```math
+\Delta_{layout}
+=
+8.815674 - 8.832514
+=
+-0.016840
+```
+
+EXP-012는 최초에는 별도 후보 파일로만 생성했고, 제출 전까지 루트 `submission.csv`는 EXP-009로 유지했다.
+
+이후 제출 결과 Public Score가 개선되어 EXP-012를 기준 모델로 채택한다.
+
+```math
+Public_{EXP012} = 10.2338212757
+```
+
+EXP-009 대비 Public 개선폭:
+
+```math
+\Delta_{Public}
+=
+10.2338212757 - 10.2511186749
+=
+-0.0172973992
+```
+
+## EXP-014 Bin Residual Median Calibration
+
+EXP-014는 EXP-012 예측을 기준으로 남은 residual을 bin별 median으로 보정한다.
+
+기준 residual:
+
+```math
+r_i
+=
+y_i - \hat{y}^{EXP012}_i
+```
+
+선택한 group은 prediction band, `orders_per_pack_station` pressure band, scenario time group의 조합이다.
+
+```math
+g_i
+=
+\left(
+B_{pred}(\hat{y}^{EXP012}_i),
+B_{pressure}(orders\_per\_pack\_station_i),
+B_{time}(t_i)
+\right)
+```
+
+OOF 검증에서는 validation fold의 target을 보정값 계산에 쓰지 않는다.
+
+```math
+b_g^{(-k)}
+=
+median
+\left(
+r_j
+\,|\,
+j \notin Fold_k,\; g_j = g,\; count(g) \ge 500
+\right)
+```
+
+최종 보정:
+
+```math
+\hat{y}^{EXP014}_i
+=
+\max
+\left(
+0,
+\hat{y}^{EXP012}_i
++
+\lambda
+\cdot
+clip(b_{g_i}, -c, c)
+\right)
+```
+
+채택 후보:
+
+```text
+group = prediction band + orders_per_pack_station pressure bin + scenario time group
+lambda = 0.75
+c = 3.0
+min_bin_count = 500
+candidate = pred_orders_time_s0.75_cap3.0
+```
+
+local 개선폭:
+
+```math
+\Delta_{scenario}
+=
+8.773926 - 8.779961
+=
+-0.006035
+```
+
+layout stress 개선폭:
+
+```math
+\Delta_{layout}
+=
+8.810715 - 8.815674
+=
+-0.004959
+```
+
+저지연 구간 개선폭:
+
+```math
+\Delta_{low5}
+=
+-0.061545
+```
+
+EXP-014 실행 직후 루트 `submission.csv`는 EXP-014 bin residual calibration 결과였다.
+
+EXP-014는 이후 EXP-015 residual stacking의 기준 예측으로 사용했다.
+
+## EXP-015 OOF Residual Stacking
+
+EXP-015는 EXP-014 예측 이후의 residual을 2차 모델로 직접 학습한다.
+
+기준 residual:
+
+```math
+r_i
+=
+y_i - \hat{y}^{EXP014}_i
+```
+
+2차 residual model:
+
+```math
+\hat{r}_i
+=
+h(z_i)
+```
+
+여기서 `z_i`는 아래 feature의 조합이다.
+
+```math
+z_i
+=
+\left[
+x_i^{compact},
+\hat{y}^{EXP014}_i,
+B_{pred}(\hat{y}^{EXP014}_i),
+\hat{y}^{EXP014}_i \cdot pressure_i,
+\hat{y}^{EXP014}_i \cdot time_i
+\right]
+```
+
+OOF 검증에서는 fold `k`의 residual prediction을 아래처럼 만든다.
+
+```math
+\hat{r}_i^{(-k)}
+=
+h^{(-k)}(z_i),
+\quad
+i \in Fold_k
+```
+
+여기서 `h^{(-k)}`는 `Fold_k`를 제외한 행의 OOF residual로만 학습한다.
+
+최종 보정:
+
+```math
+\hat{y}^{EXP015}_i
+=
+\max
+\left(
+0,
+\hat{y}^{EXP014}_i
++
+\alpha
+\cdot
+clip(\hat{r}_i, -c_{neg}, c_{pos})
+\right)
+```
+
+채택 후보:
+
+```text
+candidate = compact_l1_a0.75_cap8_16
+residual objective = regression_l1
+alpha = 0.75
+c_neg = 8
+c_pos = 16
+```
+
+local 개선폭:
+
+```math
+\Delta_{scenario}
+=
+8.752667 - 8.773926
+=
+-0.021258
+```
+
+layout stress 개선폭:
+
+```math
+\Delta_{layout}
+=
+8.785220 - 8.810715
+=
+-0.025495
+```
+
+EXP-015 실행 직후 루트 `submission.csv`는 EXP-015 residual stacking 결과였다.
+
+Public Score:
+
+```math
+Public_{EXP015} = 10.2106043199
+```
+
+EXP-012 대비 Public 개선폭:
+
+```math
+\Delta_{Public}
+=
+10.2106043199 - 10.2338212757
+=
+-0.0232169558
+```
+
+EXP-015는 이후 EXP-016 refined residual stacking의 기준 모델로 사용했다.
+
+## EXP-016 Refined Residual Stacking
+
+EXP-016은 EXP-015와 같은 residual model `h(z_i)`를 사용하되, correction 강도와 cap을 더 강화한 후보를 탐색한다.
+
+EXP-015:
+
+```text
+alpha = 0.75
+c_neg = 8
+c_pos = 16
+```
+
+EXP-016 채택 후보:
+
+```text
+alpha = 1.10
+c_neg = 12
+c_pos = 24
+candidate = compact_l1_a1.10_cap12_24
+```
+
+수식은 EXP-015와 동일하다.
+
+```math
+\hat{y}^{EXP016}_i
+=
+\max
+\left(
+0,
+\hat{y}^{EXP014}_i
++
+1.10
+\cdot
+clip(\hat{r}_i, -12, 24)
+\right)
+```
+
+EXP-015 대비 local 개선폭:
+
+```math
+\Delta_{scenario}
+=
+8.750421 - 8.752667
+=
+-0.002246
+```
+
+EXP-015 대비 layout stress 개선폭:
+
+```math
+\Delta_{layout}
+=
+8.783284 - 8.785220
+=
+-0.001936
+```
+
+현재 루트 `submission.csv`는 EXP-016 refined residual stacking 결과다.
+
+Public Score:
+
+```math
+Public_{EXP016} = 10.2066342670
+```
+
+EXP-015 대비 Public 개선폭:
+
+```math
+\Delta_{Public}
+=
+10.2066342670 - 10.2106043199
+=
+-0.0039700529
+```
+
+현재 확인된 최고 Public Score는 EXP-016의 `10.2066342670`이다.

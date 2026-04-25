@@ -9,7 +9,7 @@
 | model | scenario MAE | layout MAE | Public Score |
 | --- | ---: | ---: | ---: |
 | EXP-007 FS-04 full L1 seed ensemble | 8.799663 | 8.815271 | 10.2519772928 |
-| EXP-009 FS-04 core15 L1 seed ensemble | 8.792140 | 8.798772 | TBD |
+| EXP-009 FS-04 core15 L1 seed ensemble | 8.792140 | 8.798772 | 10.2511186749 |
 
 ## Feature Set
 
@@ -85,11 +85,21 @@ Sanity check:
 
 현재 루트 `submission.csv`는 `EXP-009 FS-04 core15 + regression_l1 seed ensemble` 제출 후보로 갱신했다.
 
-제출 가치는 있다. 다만 개선폭이 `0.007523`으로 작고, test p99가 `43.384004 -> 44.153254`로 올라갔기 때문에 Public에서 미세하게 흔들릴 수 있다.
+Public Score는 `10.2511186749`로 확인됐다. 기존 최고 `EXP-007`의 `10.2519772928` 대비 `0.0008586179` 낮아졌으므로, 점수 기준으로는 `EXP-009 FS-04 core15 + regression_l1 seed ensemble`을 새 기준 모델로 채택한다.
+
+개선폭은 매우 작다. 따라서 이 결과는 core15 구조가 Public에서 망가지지 않았고 소폭 이득을 냈다는 신호로 보되, 이후 실험에서 Public 30%에 과하게 맞추는 방향은 피한다.
 
 ## 다음 단계
 
-1. 현재 `submission.csv`를 제출하고 Public Score를 확인한다.
-2. Public이 `10.2519772928`보다 낮으면 EXP-009를 기준 모델로 채택한다.
-3. Public이 악화되면 root `submission.csv`를 EXP-007 파일로 되돌리고, core15는 보류한다.
-4. 이후 실험은 FS-04 objective/blending 재검증 또는 core15 + objective 재검증을 진행한다.
+1. EXP-009를 현재 기준 모델로 채택한다.
+2. 이후 실험은 core15 기준 objective/blending 재검증을 우선 검토한다.
+3. 개선폭이 매우 작으므로 제출 횟수를 아끼고, local/layout이 동시에 좋아지는 후보만 제출한다.
+4. Private 대응 관점에서는 EXP-007 full과 EXP-009 core15의 차이가 작다는 점을 PPT/코드 검증 자료에 함께 남긴다.
+
+## Public Score 리뷰
+
+- 제출 모델: `EXP-009 FS-04 core15 + regression_l1 seed ensemble`
+- Public Score: `10.2511186749`
+- 이전 최고: `EXP-007 FS-04 full + regression_l1 seed ensemble`, `10.2519772928`
+- 개선폭: `10.2511186749 - 10.2519772928 = -0.0008586179`
+- 판단: 소폭이지만 새 기준 모델로 채택한다.

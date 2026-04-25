@@ -57,7 +57,8 @@
 
 ## 현재 우선순위
 
-1. 검증 전략의 타당성 검토
-2. Random KFold와 GroupKFold 차이에 대한 수학적/실험적 검증
-3. layout 정보 사용 여부에 대한 검증 설계
-4. 검증 설계 확정 후 baseline 모델 구현
+1. 현재 루트 `submission.csv`가 어떤 실험 결과인지 항상 확인한다.
+2. Public Score가 확인된 최고 기준은 `EXP-016 refined residual stacking`, 점수 `10.2066342670`이다.
+3. 현재 제출 대기 파일은 `EXP-016 refined residual stacking`이다.
+4. 새 실험은 `scenario GroupKFold`, layout stress, test prediction distribution을 함께 보고 채택한다.
+5. Public 결과가 악화된 후보는 루트 제출 파일에서 되돌리고 이유를 기록한다.

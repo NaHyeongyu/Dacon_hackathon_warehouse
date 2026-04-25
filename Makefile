@@ -1,4 +1,4 @@
-.PHONY: check-data validation-baseline feature-baseline queue-ratio objective-comparison blending seed-ensemble seed-ensemble-context seed-ensemble-core15 scenario-context time-context-ablation submission submission-queue submission-l1 submission-context submission-blend
+.PHONY: check-data validation-baseline feature-baseline queue-ratio objective-comparison blending seed-ensemble seed-ensemble-context seed-ensemble-core15 scenario-context time-context-ablation error-diagnostics tail-aware selective-tail-gate refined-selective-tail-gate bin-residual-calibration residual-stacking refined-residual-stacking submission submission-queue submission-l1 submission-context submission-blend
 
 check-data:
 	python3 -B scripts/check_data.py
@@ -32,6 +32,27 @@ scenario-context:
 
 time-context-ablation:
 	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/time_context_ablation.py
+
+error-diagnostics:
+	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/error_diagnostics.py
+
+tail-aware:
+	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/tail_aware_experiment.py
+
+selective-tail-gate:
+	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/selective_tail_gate_experiment.py
+
+refined-selective-tail-gate:
+	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/refined_selective_tail_gate_experiment.py
+
+bin-residual-calibration:
+	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/bin_residual_calibration_experiment.py
+
+residual-stacking:
+	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/residual_stacking_experiment.py
+
+refined-residual-stacking:
+	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/refined_residual_stacking_experiment.py
 
 submission:
 	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/make_submission.py

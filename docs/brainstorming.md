@@ -705,3 +705,451 @@ sanity check:
 문서:
 
 - 결과는 `docs/17_core15_seed_ensemble_results.md`에 정리했다.
+
+### EXP-009 Public 결과 리뷰
+
+사용자가 제출 후 공유한 점수:
+
+- `EXP-009 FS-04 core15 + regression_l1 seed ensemble`: `10.2511186749`
+- 기존 최고 `EXP-007 FS-04 full + regression_l1 seed ensemble`: `10.2519772928`
+
+계산:
+
+- 개선폭은 `10.2511186749 - 10.2519772928 = -0.0008586179`다.
+- local scenario MAE 개선폭은 `8.792140 - 8.799663 = -0.007523`이었다.
+
+현재 판단:
+
+- 개선폭은 매우 작지만 Public에서도 방향이 맞았다.
+- `core15`는 feature 수를 줄이면서 local/layout/Public이 모두 소폭 좋아졌으므로 기준 모델로 채택한다.
+- 다만 이 정도 차이는 Public split 흔들림 범위일 수 있으므로, 다음 실험부터는 더 보수적으로 제출한다.
+
+다음 우선순위:
+
+- `EXP-009 core15`를 기준 모델로 둔다.
+- 다음은 core15 기준 objective/blending 재검증을 우선 검토한다.
+- local scenario, layout holdout, test 분포가 모두 납득되는 후보만 제출한다.
+
+### 다음 대폭 개선 플랜
+
+논의한 질문:
+
+- 현재 `10.2511186749`에서 더 크게 낮출 수 있는 방향은 무엇인가?
+- 지금처럼 미세 개선을 반복하는 대신 구조적으로 점수를 낮출 수 있는 후보는 무엇인가?
+
+현재 판단:
+
+- 최근 큰 개선은 scenario time context에서 나왔다.
+- core15 pruning은 좋은 정리였지만 Public 개선폭은 매우 작았다.
+- 따라서 다음 대폭 개선은 새 피처 몇 개 추가보다 "남은 오차 구조"를 분석한 뒤 residual/tail/time calibration으로 가는 것이 맞다.
+
+우선순위:
+
+1. `EXP-010 error diagnostics`
+2. OOF residual correction / stacking
+3. tail-aware two-stage model
+4. time-index specific calibration
+5. core15 objective/quantile/blending 재검증
+6. layout structure clustering
+7. missing indicator
+
+보류:
+
+- 미래 row context는 점수 개선 가능성이 있지만, 현재 시점 예측 문제라는 설명과 충돌할 수 있어 별도 합의 전에는 사용하지 않는다.
+
+다음 작업:
+
+- 바로 모델을 만들기보다 `EXP-010 error diagnostics`를 먼저 진행한다.
+- 현재 기준 EXP-009의 OOF residual을 time index, target band, pressure band, layout group 기준으로 분해한다.
+- 진단 결과에 따라 residual correction, tail model, time calibration 중 하나를 선택한다.
+
+문서:
+
+- 세부 플랜은 `docs/18_next_big_improvement_plan.md`에 정리했다.
+
+### EXP-010 Error Diagnostics 결과 판단
+
+실험 질문:
+
+- 현재 기준 모델의 남은 오차가 tail, time index, layout, pressure feature 중 어디에서 주로 발생하는가?
+- 다음 대폭 개선 실험은 residual correction, tail-aware model, time calibration 중 무엇이 우선인가?
+
+실험 결과:
+
+- OOF MAE는 `8.792140`으로 EXP-009 기준 모델을 재현했다.
+- 전체 bias `prediction - target`은 `-3.600079`로 평균적으로 과소예측이다.
+- 실제 지연 `[50,inf)` 구간은 `19,880`행, 전체의 `7.952%`다.
+- 이 구간의 MAE는 `52.082622`, bias는 `-52.082273`, 전체 MAE 기여도는 `4.141610`이다.
+- 전체 MAE `8.792140` 중 거의 절반이 고지연 tail에서 나온다.
+- `[0,5)` 구간은 오히려 bias `+2.791851`로 과대예측이다.
+- 후반 time index `19~24`는 MAE가 약 `10.22~10.45`이고 bias가 약 `-4.86~-5.14`로 나쁘다.
+- `orders_per_pack_station q5`, `pack_pressure q5`, `pack_utilization q4`, `robot_active q5` 등 고압력 구간에서 과소예측이 크다.
+- test는 train보다 주문 유입, 충전 큐, 혼잡, 패킹 압력이 높다.
+
+현재 판단:
+
+- 다음 대폭 개선의 1순위는 tail-aware two-stage correction이다.
+- 단순 전역 scale-up은 저지연 구간의 과대예측을 키울 가능성이 높아 보류한다.
+- time-index calibration은 tail 보정 뒤에 보조로 검증하는 것이 맞다.
+- residual correction도 가능하지만, 먼저 tail 식별과 gated correction이 되는지 확인하는 편이 더 직접적이다.
+
+다음 실험 후보:
+
+- `tau`는 `45`, `50`, `60` 후보로 둔다.
+- `p_i = P(y_i >= tau | x_i)` tail classifier를 만든다.
+- tail regressor는 `regression_l1`, `quantile alpha=0.60`, `quantile alpha=0.70`을 후보로 둔다.
+- final prediction은 `base + alpha * p_tail * max(0, tail_pred - base)` 형태를 우선 검증한다.
+- `alpha`는 `0.10`, `0.20`, `0.30`, `0.50`을 비교한다.
+
+결정:
+
+- `EXP-010`은 제출 파일을 변경하지 않는 진단 실험으로 유지한다.
+- 다음 코드 작업은 `EXP-011 tail-aware two-stage correction`으로 진행한다.
+
+문서:
+
+- 상세 결과는 `docs/19_error_diagnostics.md`에 정리했다.
+
+### EXP-011 Tail-Aware 결과 판단
+
+실험 질문:
+
+- `EXP-010`에서 확인한 고지연 tail 과소예측을 two-stage correction으로 줄이면 전체 MAE도 개선되는가?
+- tail classifier probability를 그대로 correction weight로 써도 충분히 선택적인가?
+
+실험 결과:
+
+- 기준 scenario MAE는 `8.792140`이다.
+- 가장 좋은 후보는 `tau60_regression_l1_a0.05`였고 scenario MAE는 `8.794652`로 `+0.002512` 악화됐다.
+- 이 후보는 `target >= 50` MAE를 `-0.456753` 줄였다.
+- 하지만 `target < 5` MAE를 `+0.145398` 키웠다.
+- layout stress에서도 best 후보가 `+0.001075` 악화됐다.
+- 보수 게이트를 통과한 후보가 없어 제출 파일을 생성하지 않았다.
+- 루트 `submission.csv`는 기존 EXP-009로 유지됐다.
+
+현재 판단:
+
+- 고지연 tail을 올리는 방향 자체는 일부 효과가 있다.
+- 실패 원인은 tail regressor가 아니라 보정 gate가 충분히 선택적이지 않은 것이다.
+- classifier 확률을 그대로 곱하면 저지연 row에도 작은 양의 보정이 넓게 퍼진다.
+- 전체 row 중 `target < 5`가 약 30%라서 작은 false positive correction도 MAE 비용이 크다.
+
+결정:
+
+- EXP-011 단순 probability-weighted correction은 채택하지 않는다.
+- Public 제출하지 않는다.
+- 다음은 tail correction을 폐기하는 것이 아니라 gate를 더 좁히는 방향으로 간다.
+
+다음 후보:
+
+- probability cutoff gate: `p_tail >= 0.25/0.35/0.45/0.55`
+- base prediction gate: `base_pred >= 25/30/35`
+- pressure gate: `orders_per_pack_station`, `pack_pressure`, `loading_dock_util` 상위 quantile
+- 보정 대상 row 비율을 `1~5%` 정도로 제한한다.
+- 대안으로 `base_pred x time_idx x pressure` bin별 residual median calibration을 검증한다.
+
+문서:
+
+- 상세 결과는 `docs/20_tail_aware_results.md`에 정리했다.
+
+### EXP-012 Selective Tail Gate 결과 판단
+
+실험 질문:
+
+- EXP-011의 false positive correction 문제를 probability/base prediction/pressure gate로 줄이면 전체 MAE가 개선되는가?
+- local scenario와 layout stress가 동시에 좋아지는 제출 후보가 나오는가?
+
+실험 결과:
+
+- 첫 실행에서는 `test_selected_rate=0` 후보가 선택되어 실질적으로 test 예측값이 변하지 않았다.
+- 선택 기준에 `test_selected_rate > 0`을 추가하고 재실행했다.
+- 최종 선택 후보는 `tau45_regression_l1_p0.35_b25_orders_per_pack_stationq90_a0.10_hard`이다.
+- scenario MAE는 `8.792140 -> 8.779961`로 `-0.012179` 개선됐다.
+- layout stress MAE는 `8.832514 -> 8.815674`로 `-0.016840` 개선됐다.
+- `target >= 50` MAE는 `-1.046584` 개선됐다.
+- `target < 5` MAE는 `+0.104112` 악화됐다.
+- test에서는 `3,727`행, `7.454%`를 보정한다.
+- test p99는 `44.153254 -> 50.084304`, test max는 `65.180132 -> 73.102839`로 올라갔다.
+
+현재 판단:
+
+- EXP-012는 EXP-011과 달리 local scenario와 layout stress가 동시에 개선됐다.
+- `orders_per_pack_station q90` gate가 false positive를 충분히 줄이는 데 도움이 됐다.
+- 하지만 저지연 구간 악화가 남아 있으므로 EXP-009를 즉시 대체하기보다는 별도 제출 후보로 확인하는 것이 맞다.
+- test selected rate가 train보다 높은 것은 test 분포가 더 높은 압력 조건이라는 기존 진단과 일치한다.
+
+결정:
+
+- 루트 `submission.csv`는 EXP-009로 유지한다.
+- `outputs/submissions/submission_exp012_selective_tail_gate.csv`를 제출 후보로 생성한다.
+- Public Score가 개선되면 selective gate 계열을 더 탐색한다.
+- Public Score가 악화되면 tail post-correction을 보류하고 bin별 residual median calibration으로 이동한다.
+
+문서:
+
+- 상세 결과는 `docs/21_selective_tail_gate_results.md`에 정리했다.
+
+### EXP-012 제출 진행
+
+논의한 질문:
+
+- EXP-012 후보를 실제 제출 파일로 전환할지.
+
+결정:
+
+- 사용자가 다음 작업 진행과 제출을 요청했다.
+- 루트 `submission.csv`를 EXP-012 후보 파일로 전환한다.
+- Public Score가 개선되면 EXP-012 selective gate를 기준으로 후속 탐색한다.
+- Public Score가 악화되면 EXP-009로 되돌리고 tail post-correction보다 bin별 residual calibration을 우선 검토한다.
+
+현재 제출 파일:
+
+- `submission.csv`
+- 동일 파일: `outputs/submissions/submission_exp012_selective_tail_gate.csv`
+- SHA-256: `e188a8c90d04f5ba83929a0609058522bc4009f17c7b5563bf9662cd215e34b0`
+
+### EXP-012 Public 결과 리뷰
+
+사용자가 제출 후 공유한 점수:
+
+- `EXP-012 selective tail gate`: `10.2338212757`
+- 기존 최고 `EXP-009`: `10.2511186749`
+
+계산:
+
+- 개선폭은 `10.2338212757 - 10.2511186749 = -0.0172973992`다.
+- 개선율은 약 `0.168737%`다.
+
+현재 판단:
+
+- EXP-012는 Public에서도 개선됐다.
+- local scenario, layout stress, Public 방향이 모두 일치했으므로 현재 기준 모델로 채택한다.
+- selective gate 접근은 유효하다.
+- 다만 개선폭이 크지는 않으므로 다음 탐색은 주변부를 좁게 조정해야 한다.
+
+다음 실험 후보:
+
+- `orders_per_pack_station` gate quantile을 `q85/q90/q92/q95`로 비교한다.
+- `p_tail` cutoff를 `0.30/0.35/0.40` 중심으로 비교한다.
+- `base_pred` cutoff를 `23/25/27/30`으로 비교한다.
+- `alpha`를 `0.07/0.10/0.13`으로 비교한다.
+- `tau45 regression_l1`을 주 후보로 두고, `tau50 regression_l1`은 보조 후보로 둔다.
+
+보류:
+
+- no-pressure gate는 local scenario는 더 좋아도 test selected rate가 너무 높아 Public 과적합 위험이 있다.
+- `pack_pressure q80`처럼 test p99/max를 크게 올리는 후보는 후순위로 둔다.
+
+### EXP-013 Refined Selective Tail Gate 결과 판단
+
+실험 질문:
+
+- EXP-012 주변부만 좁게 조정하면 추가 제출 후보가 나오는가?
+- alpha/base cutoff/pressure quantile 미세 조정이 Public 개선 가능성이 있는 수준의 local 이득을 주는가?
+
+실험 결과:
+
+- best scenario 후보는 `tau45_regression_l1_p0.35_b23_orders_per_pack_stationq90_a0.13_hard`였다.
+- EXP-012 대비 scenario MAE는 `-0.001223` 개선됐다.
+- EXP-012 대비 layout stress도 `-0.002053` 개선됐다.
+- 하지만 `target < 5` 비용이 EXP-012보다 커졌고, test p99가 `50.084304 -> 51.848419`로 올라갔다.
+- 제출 게이트를 통과한 후보는 없었다.
+
+현재 판단:
+
+- EXP-012 주변부 탐색은 이미 꽤 포화됐다.
+- alpha를 높이면 local tail은 좋아지지만 저지연/예측 tail 리스크가 커진다.
+- alpha를 유지하면 안전하지만 개선폭이 너무 작다.
+- 따라서 같은 post-correction을 계속 미세 조정하는 효율은 낮다.
+
+결정:
+
+- EXP-013은 제출하지 않는다.
+- 루트 `submission.csv`는 EXP-012로 유지한다.
+- 다음은 `base_pred x time_idx x pressure` bin별 residual median calibration을 검토한다.
+
+## 2026-04-25
+
+### EXP-014 Bin Residual Calibration 결과 판단
+
+논의한 질문:
+
+- EXP-012 이후에도 예측값 구간, 시나리오 시간, 주문/패킹 압력별로 체계적인 residual이 남아 있는가?
+- tail correction을 더 키우지 않고 작은 median correction만 적용하면 local/layout/Public에 더 안전한 후보가 되는가?
+
+가설:
+
+- `EXP-012`는 고지연 tail을 일부 복원했지만, 예측 band와 운영 압력 구간별로 과소/과대 예측이 남아 있을 수 있다.
+- bin별 residual median은 평균보다 outlier에 덜 흔들리므로 MAE 목적함수와 잘 맞는다.
+- 단, test 전체 row에 작게 퍼지는 보정이라 train residual 구조가 Public/Private에 재현되지 않으면 손해가 날 수 있다.
+
+검증 결과:
+
+- 선택 후보는 `pred_orders_time_s0.75_cap3.0`이다.
+- EXP-012 대비 scenario MAE는 `-0.006035` 개선됐다.
+- EXP-012 대비 layout stress delta는 `-0.004959` 개선됐다.
+- EXP-012 대비 low5 delta는 `-0.061545`로 저지연 구간도 좋아졌다.
+- test p99는 `50.084304 -> 50.105298`로 거의 유지됐다.
+- test max는 `73.102839 -> 75.352839`로 상승했다.
+- test의 `48,829`행, `97.658%`가 작은 보정을 받는다.
+
+현재 판단:
+
+- EXP-014는 EXP-013보다 더 나은 방향이다. local 개선폭은 작지만 layout stress와 low5가 같이 개선되어 리스크 신호가 적다.
+- 보정이 넓게 적용되므로 Public 점수 확인 전까지는 EXP-012를 완전히 폐기하지 않는다.
+- 현재 루트 `submission.csv`는 EXP-014 후보로 전환하고, 확인된 최고 Public 기준은 EXP-012 `10.2338212757`로 유지한다.
+
+결정:
+
+- `outputs/submissions/submission_exp014_bin_residual_calibration.csv`를 루트 `submission.csv`로 활성화한다.
+- 현재 파일을 제출해 Public Score를 확인한다.
+- Public이 개선되면 EXP-014를 새 기준으로 채택하고 `pred_orders_time` 계열 shrinkage/cap 주변부를 더 좁게 탐색한다.
+- Public이 악화되면 EXP-012로 되돌리고, row-wide calibration보다 더 좁은 segment-only calibration을 검토한다.
+
+### EXP-015 OOF Residual Stacking 가설
+
+논의한 질문:
+
+- EXP-014처럼 bin median으로만 residual을 보정하는 방식보다 더 큰 개선을 만들 수 있는가?
+- 현재 예측값과 운영 피처를 함께 넣은 2차 residual 모델이 tail 과소예측과 low-delay 과대예측을 동시에 줄일 수 있는가?
+
+가설:
+
+- EXP-012/014 이후에도 residual은 단순 bin 평균보다 복잡한 비선형 구조를 가진다.
+- 1차 예측값을 feature로 넣고 `y - y_hat`을 학습하면, 원 모델이 놓친 조합 효과를 보정할 수 있다.
+- 검증 누수를 막으려면 2차 모델의 학습 target은 반드시 OOF prediction에서 만든 residual이어야 한다.
+
+후보 접근:
+
+- base prediction은 EXP-014를 우선 사용한다.
+- residual target은 `r_i = y_i - yhat_i`로 둔다.
+- meta feature는 `base_pred`, scenario time, pressure, congestion, charging, packing 계열을 포함한다.
+- residual model은 `regression_l1`, `regression`, `quantile`을 비교한다.
+- 최종 예측은 `yhat_final = max(0, yhat_base + alpha * clip(rhat, -cap_neg, cap_pos))`로 제한한다.
+
+위험:
+
+- residual model은 과적합되기 쉽다.
+- local scenario만 좋아지고 layout stress가 악화되면 제출하지 않는다.
+- test p99/max가 EXP-014보다 과도하게 상승하면 Public tail 과보정 리스크로 본다.
+
+채택 기준:
+
+- EXP-014 대비 scenario MAE가 의미 있게 개선된다.
+- layout stress가 악화되지 않는다.
+- low5 구간이 크게 나빠지지 않는다.
+- test p99는 `55` 이하, test max는 `85` 이하를 우선 안전선으로 둔다.
+
+실험 결과:
+
+- 선택 후보는 `compact_l1_a0.75_cap8_16`이다.
+- EXP-014 대비 scenario MAE는 `-0.021258` 개선됐다.
+- EXP-014 대비 layout stress는 `-0.025495` 개선됐다.
+- low5 delta는 `+0.000801`로 거의 변하지 않았다.
+- test p99는 `50.105298 -> 54.260126`으로 상승했다.
+- test max는 `75.352839 -> 82.674619`로 상승했다.
+
+현재 판단:
+
+- local scenario와 layout stress가 모두 큰 폭으로 개선되어 제출 가치가 있다.
+- residual model이 tail을 더 올리므로 EXP-014보다 Public 리스크는 크다.
+- 다만 test p99/max가 사전 안전선 안이고 low5 비용도 작아, EXP-013식 단순 tail 과보정보다 근거가 낫다.
+
+결정:
+
+- `outputs/submissions/submission_exp015_residual_stacking.csv`를 루트 `submission.csv`로 활성화한다.
+- 현재 확인된 최고 Public은 EXP-012 `10.2338212757`로 유지한다.
+- EXP-015 Public Score가 개선되면 residual stacking을 새 기준으로 채택한다.
+- 악화되면 EXP-014 또는 EXP-012로 되돌리고, residual stacking은 더 낮은 alpha/cap 후보만 재검토한다.
+
+### EXP-015 Public 결과 리뷰
+
+사용자가 제출 후 공유한 점수:
+
+- `EXP-015 residual stacking`: `10.2106043199`
+- 기존 최고 `EXP-012 selective tail gate`: `10.2338212757`
+
+계산:
+
+- 개선폭은 `10.2106043199 - 10.2338212757 = -0.0232169558`이다.
+- 개선율은 약 `0.226865%`다.
+
+현재 판단:
+
+- EXP-015는 Public에서도 개선됐다.
+- local scenario, layout stress, Public 방향이 모두 일치했으므로 현재 기준 모델로 채택한다.
+- residual stacking 접근은 유효하다.
+- 다만 test p99/max가 올라간 구조라, 다음 실험은 공격적으로 tail을 더 올리기보다 안정성을 유지하면서 세밀하게 조정해야 한다.
+
+다음 실험 후보:
+
+- `compact_l1` 계열의 alpha/cap 주변부를 더 촘촘히 탐색한다.
+- 현재 선택 후보 `a0.75_cap8_16`보다 약간 보수적인 `a0.60~0.80`, cap `5/10`, `6/12`, `8/16`을 비교한다.
+- residual model feature ablation으로 compact feature의 압력/시간/meta feature 기여도를 확인한다.
+- EXP-015 OOF residual을 다시 target band/time band/pressure band 기준으로 진단한다.
+
+보류:
+
+- `a1.00_cap8_16`은 local scenario가 더 좋지만 test p99 `55.800560`, max `85.115212`로 사전 안전선을 살짝 넘었으므로 즉시 제출하지 않는다.
+- full feature residual stacking은 early stopping이 너무 빨리 걸려 안정성이 낮아 보류한다.
+
+### EXP-016 Refined Residual Stacking 결과 판단
+
+논의한 질문:
+
+- EXP-015가 Public에서 개선됐으므로 residual correction 강도를 더 올려도 되는가?
+- `compact_l1` 구조를 유지한 채 alpha/cap만 강화하면 추가 개선 후보가 나오는가?
+
+가설:
+
+- EXP-015의 test p99/max 상승이 Public에서 손해가 아니라 이득으로 나타났으므로, 약간 더 강한 residual correction도 개선될 수 있다.
+- 다만 개선폭은 작아질 가능성이 크고, tail 과보정 리스크가 커진다.
+
+실험 결과:
+
+- 선택 후보는 `compact_l1_a1.10_cap12_24`이다.
+- EXP-015 대비 scenario MAE는 `8.752667 -> 8.750421`, `-0.002246` 개선됐다.
+- EXP-015 대비 layout stress는 `8.785220 -> 8.783284`, `-0.001936` 개선됐다.
+- test p99는 `54.260126 -> 56.345601`로 상승했다.
+- test max는 `82.674619 -> 86.091449`로 상승했다.
+- EXP-015 대비 correction mean은 `+0.036814`, correction p99는 `+1.973128`이다.
+
+현재 판단:
+
+- EXP-016은 EXP-015보다 local/layout이 모두 좋아 제출할 수 있다.
+- 하지만 개선폭은 작고 tail 분포가 더 올라가므로, EXP-015보다 리스크는 크다.
+- Public 확인 전까지 확인된 최고 기준은 EXP-015 `10.2106043199`로 유지한다.
+
+결정:
+
+- `outputs/submissions/submission_exp016_refined_residual_stacking.csv`를 루트 `submission.csv`로 활성화한다.
+- Public Score가 개선되면 EXP-016을 기준 모델로 채택한다.
+- Public Score가 악화되면 EXP-015로 되돌리고, 강화 방향은 보수적으로 중단한다.
+
+### EXP-016 Public 결과 리뷰
+
+사용자가 제출 후 공유한 점수:
+
+- `EXP-016 refined residual stacking`: `10.206634267`
+- 기존 최고 `EXP-015 residual stacking`: `10.2106043199`
+
+계산:
+
+- 개선폭은 `10.2066342670 - 10.2106043199 = -0.0039700529`다.
+- EXP-012 대비 개선폭은 `-0.0271870087`이다.
+
+현재 판단:
+
+- EXP-016은 Public에서도 개선됐다.
+- residual correction 강화 방향은 아직 유효하다.
+- 다만 EXP-015 대비 개선폭이 작고 test p99/max가 더 올랐으므로, 다음 강화는 무작정 alpha를 높이는 방식보다 잔차가 남은 구간만 좁혀야 한다.
+
+다음 실험 후보:
+
+- EXP-016 OOF residual을 다시 target band/time band/pressure band로 진단한다.
+- 고지연 tail 과소예측이 여전히 남아 있으면 `alpha 1.15~1.30`과 cap `12/24`, `14/28`, `16/32`를 제한적으로 탐색한다.
+- 저지연 구간 비용이 커졌다면 low prediction band에는 EXP-016 보정을 약화하고, high pressure/high base prediction band에만 추가 보정을 적용한다.
+
+보류:
+
+- 전체 row에 적용되는 alpha 강화만 반복하는 방식은 Private 리스크가 빠르게 커질 수 있어 보류한다.
