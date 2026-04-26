@@ -70,6 +70,18 @@ test prediction distribution:
 
 EXP-019는 local scenario, layout stress, low5가 모두 개선되어 제출 후보로 활성화한다. 다만 EXP-018 대비 test row의 31.2%가 바뀌고 max가 상승했으므로, Public 확인 전까지 확인된 최고 기준 모델은 EXP-018로 유지한다.
 
+## Public Score
+
+제출 결과:
+
+```text
+EXP-019 Public Score = 10.2056838241
+EXP-018 Public Score = 10.2060559807
+delta = -0.0003721566
+```
+
+EXP-019는 Public에서도 소폭 개선되어 현재 기준 모델로 채택한다. 단, 개선폭은 작고 test row 변경률이 높았으므로 다음 실험은 같은 구조에서 변경률과 max 리스크를 줄이는 방향이 우선이다.
+
 ## 제출 파일
 
 ```text
@@ -78,4 +90,4 @@ submission.csv
 sha256 = 6eeb599cf321e9147643b415bceb4bd2d0395387d06678f3e261edccaacfb841
 ```
 
-다음 액션은 루트 `submission.csv`를 데이콘에 제출하고 Public Score를 확인하는 것이다.
+현재 루트 `submission.csv`는 EXP-019 결과이며, 현재 확인된 최고 Public Score는 `10.2056838241`이다.

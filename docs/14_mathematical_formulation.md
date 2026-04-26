@@ -1136,4 +1136,20 @@ EXP-018 대비 layout stress 개선폭:
 sha256 = 6eeb599cf321e9147643b415bceb4bd2d0395387d06678f3e261edccaacfb841
 ```
 
-EXP-019의 Public Score는 아직 미확인이다. 현재 확인된 최고 Public Score는 EXP-018의 `10.2060559807`이다.
+Public Score:
+
+```math
+Public_{EXP019} = 10.2056838241
+```
+
+EXP-018 대비 Public 개선폭:
+
+```math
+\Delta_{Public}
+=
+10.2056838241 - 10.2060559807
+=
+-0.0003721566
+```
+
+현재 확인된 최고 Public Score는 EXP-019의 `10.2056838241`이다.

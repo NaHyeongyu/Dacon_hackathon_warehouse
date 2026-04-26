@@ -1320,3 +1320,29 @@ sanity check:
 - `outputs/submissions/submission_exp019_segment_wise_residual_scaling.csv`를 루트 `submission.csv`로 활성화한다.
 - Public Score가 개선되면 EXP-019를 기준 모델로 채택한다.
 - Public Score가 악화되면 EXP-018로 되돌리고, residual model diversity 또는 더 좁은 segment-wise 후보로 이동한다.
+
+### EXP-019 Public 결과 리뷰
+
+사용자가 제출 후 공유한 점수:
+
+- `EXP-019 segment-wise residual scaling`: `10.2056838241`
+- 기존 최고 `EXP-018 selective aggressive residual booster`: `10.2060559807`
+
+계산:
+
+- 개선폭은 `10.2056838241 - 10.2060559807 = -0.0003721566`이다.
+- EXP-016 대비 개선폭은 `-0.0009504429`다.
+- EXP-009 대비 개선폭은 `-0.0454348508`다.
+
+현재 판단:
+
+- EXP-019는 Public에서도 개선됐다.
+- local scenario, layout stress, Public 방향이 모두 일치했으므로 현재 기준 모델로 채택한다.
+- 다만 EXP-018 대비 개선폭은 작고, EXP-019는 test row 31.2%를 바꾸는 후보였으므로 Private 리스크는 여전히 있다.
+- 다음 개선은 더 넓은 변경보다 EXP-019 구조를 유지하면서 test max와 변경률을 낮추는 방향이 현실적이다.
+
+결정:
+
+- EXP-019를 현재 기준 모델로 채택한다.
+- 같은 구조에서 high alpha `1.65 -> 1.45`, cap `16/32 -> 12/24`, booster on/off를 비교해 리스크를 낮춘 후보를 검토한다.
+- residual model diversity는 다음 보조 방향으로 둔다.

@@ -532,3 +532,13 @@
 - 제출 파일 상태: 루트 `submission.csv`를 `outputs/submissions/submission_exp019_segment_wise_residual_scaling.csv`와 동일하게 전환했다. SHA-256은 `6eeb599cf321e9147643b415bceb4bd2d0395387d06678f3e261edccaacfb841`이다.
 - 해석: local scenario, layout stress, low5가 모두 개선되어 제출 가치가 있다. 다만 test row의 31.2%가 바뀌고 max가 EXP-018보다 상승했으므로, Public 확인 전까지 확인된 최고 기준은 EXP-018로 유지한다.
 - 다음 단계: 현재 루트 `submission.csv`를 데이콘에 제출하고 Public Score를 공유받는다. 악화되면 EXP-018 제출 파일로 되돌리고, 개선되면 EXP-019를 새 기준으로 채택한다.
+
+### EXP-019 Public Score 리뷰
+
+- 작업 내용: 사용자가 공유한 `EXP-019 segment-wise residual scaling` Public Score `10.2056838241`을 기록했다.
+- 이유: EXP-019의 segment-wise residual scaling이 실제 Public에서도 개선되는지 확인하고 기준 모델 채택 여부를 결정하기 위해서다.
+- 변경한 파일: `docs/33_exp019_public_review.md`, `README.md`, `agent.md`, `docs/brainstorming.md`, `docs/work_log.md`, `docs/14_mathematical_formulation.md`, `docs/32_segment_wise_residual_scaling_results.md`
+- 검증 여부: Public Score 기록 및 개선폭 계산. 별도 모델 실행 검증은 없음.
+- 주요 결과: 직전 최고 `EXP-018` Public Score `10.2060559807` 대비 `-0.0003721566` 개선됐다. `EXP-016` 대비로는 `-0.0009504429`, `EXP-009` 대비로는 `-0.0454348508` 개선됐다.
+- 해석: EXP-019는 local scenario, layout stress, Public이 모두 같은 방향으로 개선됐으므로 현재 최고 기준 모델로 채택한다. 다만 EXP-018 대비 개선폭이 작고 test row 변경률이 `31.208%`였으므로, 다음 실험은 더 과감한 확장보다 EXP-019의 리스크를 줄이는 방향이 낫다.
+- 다음 단계: EXP-019 구조를 유지하되 high segment alpha/cap/booster를 조금 줄인 후보나 residual model diversity를 보조 ranking signal로 쓰는 후보를 검증한다.
