@@ -1248,3 +1248,75 @@ sanity check:
 - EXP-018을 현재 기준 모델로 채택한다.
 - 다음은 `EXP-019 segment-wise residual scaling` 또는 residual model diversity처럼 보정 구조를 바꾸는 실험을 우선한다.
 - 단순히 beta/cap을 더 올리는 방식은 보류한다.
+
+### EXP-019 Segment-Wise Residual Scaling 계획
+
+논의한 질문:
+
+- EXP-018의 단일 selective booster가 Public에서는 개선됐지만 폭이 작았다. 다음에는 어떤 방식으로 더 과감하게 개선을 노릴 것인가?
+- residual correction을 전체 row에 동일하게 적용하지 않고, row 상태별로 alpha를 다르게 주면 local/Public 개선폭을 키울 수 있는가?
+
+가설:
+
+- EXP-016의 전역 `alpha=1.10`은 평균적으로 좋았지만, 모든 구간에서 최적은 아닐 가능성이 높다.
+- high prediction, high pressure, late time 구간은 더 큰 양의 residual correction이 필요할 수 있다.
+- low prediction 또는 낮은 압력 구간은 correction을 약화하면 false positive 비용을 줄일 수 있다.
+- EXP-018 booster는 매우 좁은 gate에서만 유효했으므로, segment-wise scaling 후보 위에 선택적으로 유지할 가치가 있다.
+
+실험 구조:
+
+- EXP-014 base prediction과 `compact_l1` residual model은 유지한다.
+- row별 alpha `alpha_i`를 만든다.
+- 기본 alpha는 `base_alpha`로 두고, high segment에 `high_alpha`, low segment에 `low_alpha`를 적용한다.
+- high segment는 `prediction cutoff`, pressure quantile, time cutoff, residual quantile 조건의 조합으로 정의한다.
+- low segment는 low prediction 또는 negative residual prediction row로 정의한다.
+- 선택적으로 EXP-018 booster를 마지막에 추가한다.
+
+채택 기준:
+
+- 현재 기준 EXP-018 대비 scenario MAE 개선이 있어야 한다.
+- layout stress가 EXP-018 대비 `+0.001`보다 많이 악화되면 보류한다.
+- test p99는 `65` 이하, test max는 `105` 이하를 우선 안전선으로 둔다.
+- low5 delta가 크게 악화되면 제출하지 않는다.
+
+위험:
+
+- 후보 공간이 커서 Public 30%에 과적합될 수 있다.
+- segment 조건이 train과 test에서 다르게 작동하면 Private에서 손해가 날 수 있다.
+- EXP-018보다 p99/max가 더 올라갈 가능성이 있다.
+
+결정:
+
+- EXP-019를 구현한다.
+- 단순 beta/cap 강화보다 segment-wise alpha 탐색을 먼저 실행한다.
+- 제출 후보가 local/layout/test distribution gate를 통과하면 루트 `submission.csv`를 EXP-019로 전환한다.
+
+### EXP-019 Segment-Wise Residual Scaling 결과 판단
+
+논의한 질문:
+
+- row별 residual scaling이 EXP-018보다 더 큰 local 개선을 만들 수 있는가?
+- 더 과감한 high segment alpha가 p99/max 안전선을 넘지 않고 이득을 줄 수 있는가?
+
+실험 결과:
+
+- 후보 수는 2,304개로 제한했다.
+- 선택 후보는 `b1.10_low25a0.80_negq10a1.25_hi40pack_pressureq75_rq90t20a1.65_cap16_32_boost`이다.
+- 조건은 기본 alpha `1.10`, low positive row alpha `0.80`, negative residual q10 이하 alpha `1.25`, high segment alpha `1.65`, cap `16/32`, EXP-018 booster 유지다.
+- high segment는 EXP-016 prediction `40` 이상, `pack_pressure` q75 이상, residual prediction q90 이상, `scenario_time_idx >= 20`이다.
+- EXP-018 대비 scenario MAE는 `8.749363 -> 8.747884`, `-0.001479` 개선됐다.
+- EXP-018 대비 layout stress delta는 `-0.001762`이다.
+- EXP-018 대비 low5 delta는 `-0.002663`이다.
+- test changed rate는 `0.312080`, test p99는 `57.949697`, test max는 `95.460754`이다.
+
+현재 판단:
+
+- local scenario, layout stress, low5가 모두 개선되어 제출 후보로 쓸 수 있다.
+- 개선폭은 EXP-018보다 크지만, 변경 row가 31.2%라 Private 리스크는 EXP-018보다 크다.
+- p99/max는 사전 안전선 안에 있으므로 과감한 제출 후보로 활성화한다.
+
+결정:
+
+- `outputs/submissions/submission_exp019_segment_wise_residual_scaling.csv`를 루트 `submission.csv`로 활성화한다.
+- Public Score가 개선되면 EXP-019를 기준 모델로 채택한다.
+- Public Score가 악화되면 EXP-018로 되돌리고, residual model diversity 또는 더 좁은 segment-wise 후보로 이동한다.

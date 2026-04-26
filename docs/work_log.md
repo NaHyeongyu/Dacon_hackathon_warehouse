@@ -510,3 +510,25 @@
 - 주요 결과: 직전 최고 `EXP-016` Public Score `10.2066342670` 대비 `-0.0005782863` 개선됐다. `EXP-015` 대비로는 `-0.0045483392`, `EXP-009` 대비로는 `-0.0450626942` 개선됐다.
 - 해석: EXP-018은 local scenario, layout stress, Public이 모두 같은 방향으로 개선됐으므로 현재 최고 기준 모델로 채택한다. 다만 개선폭이 매우 작아, 같은 형태의 gate 강화만 반복하면 기대 수익보다 Public/Private 분산 리스크가 커질 수 있다.
 - 다음 단계: EXP-018을 기준으로 유지하되, 다음 실험은 `EXP-019 segment-wise residual scaling` 또는 residual model diversity처럼 보정 구조 자체를 넓히는 방향으로 간다.
+
+### EXP-019 segment-wise residual scaling 착수
+
+- 작업 내용: EXP-018 이후 더 과감한 개선을 위해 row별 residual scaling 실험을 시작했다.
+- 이유: EXP-018은 Public에서 개선됐지만 개선폭이 `-0.0005782863`으로 작아, 같은 selective booster를 단순 강화하는 방식은 기대 개선보다 과적합 위험이 커졌기 때문이다.
+- 변경 예정 파일: `scripts/segment_wise_residual_scaling_experiment.py`, `Makefile`, `docs/32_segment_wise_residual_scaling_results.md`, `docs/brainstorming.md`, `docs/work_log.md`, `docs/14_mathematical_formulation.md`, `README.md`, `agent.md`
+- 검증 계획: EXP-016/EXP-018 재현성 확인, scenario GroupKFold, layout stress, test prediction distribution, 제출 파일 sanity check를 함께 확인한다.
+- 채택 기준: EXP-018 대비 scenario MAE 개선, layout stress 악화 `+0.001` 이하, test p99 `65` 이하, test max `105` 이하를 우선 기준으로 둔다.
+
+### EXP-019 segment-wise residual scaling 구현 및 루트 활성화
+
+- 작업 내용: EXP-018을 기준으로 row별 residual scaling alpha를 다르게 적용하는 EXP-019 실험을 구현하고 실행했다.
+- 이유: EXP-018의 selective booster는 Public에서 개선됐지만 개선폭이 매우 작아, 같은 gate를 단순 강화하기보다 low/negative/high segment별 correction 구조를 바꾸기 위해서다.
+- 변경한 파일: `scripts/segment_wise_residual_scaling_experiment.py`, `Makefile`, `docs/32_segment_wise_residual_scaling_results.md`, `docs/brainstorming.md`, `docs/work_log.md`, `docs/14_mathematical_formulation.md`, `README.md`, `agent.md`
+- 생성한 결과 파일: `reports/segment_wise_residual_scaling_summary.csv`, `reports/segment_wise_residual_scaling_summary.json`, `reports/segment_wise_residual_scaling_summary.md`, `outputs/submissions/submission_exp019_segment_wise_residual_scaling.csv`
+- 검증 여부: `py_compile`, `make segment-wise-scaling`, EXP-018 재구성 예측과 기존 EXP-018 제출 파일 동일성 확인, 제출 파일 행 수/컬럼/ID 순서/결측/음수 sanity check를 실행했다.
+- 실행 메모: 초기 후보 공간은 너무 넓어 후보 평가가 비효율적이어서 중단했고, high segment 조건 중심의 2,304개 후보로 축소해 재실행했다.
+- 주요 결과: 선택 후보는 `b1.10_low25a0.80_negq10a1.25_hi40pack_pressureq75_rq90t20a1.65_cap16_32_boost`이다. EXP-018 대비 scenario MAE는 `8.749363 -> 8.747884`로 `-0.001479` 개선됐고, layout stress는 `8.781616 -> 8.779854`로 `-0.001762` 개선됐다.
+- test 분포: EXP-018 대비 test changed rate는 `0.312080`, test p99는 `57.949697`, max는 `95.460754`이다.
+- 제출 파일 상태: 루트 `submission.csv`를 `outputs/submissions/submission_exp019_segment_wise_residual_scaling.csv`와 동일하게 전환했다. SHA-256은 `6eeb599cf321e9147643b415bceb4bd2d0395387d06678f3e261edccaacfb841`이다.
+- 해석: local scenario, layout stress, low5가 모두 개선되어 제출 가치가 있다. 다만 test row의 31.2%가 바뀌고 max가 EXP-018보다 상승했으므로, Public 확인 전까지 확인된 최고 기준은 EXP-018로 유지한다.
+- 다음 단계: 현재 루트 `submission.csv`를 데이콘에 제출하고 Public Score를 공유받는다. 악화되면 EXP-018 제출 파일로 되돌리고, 개선되면 EXP-019를 새 기준으로 채택한다.

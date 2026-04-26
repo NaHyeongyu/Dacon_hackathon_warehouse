@@ -1017,3 +1017,123 @@ EXP-016 대비 Public 개선폭:
 ```
 
 현재 확인된 최고 Public Score는 EXP-018의 `10.2060559807`이다.
+
+## EXP-019 Segment-Wise Residual Scaling
+
+EXP-019는 EXP-014 base prediction과 residual model `h(z_i)`를 유지하되, 모든 row에 같은 alpha를 쓰지 않고 row별 alpha를 적용한다.
+
+기준 residual prediction:
+
+```math
+\hat{r}_i = h(z_i)
+```
+
+EXP-019 선택 후보의 alpha는 다음과 같다.
+
+```math
+\alpha_i = 1.10
+```
+
+low positive row:
+
+```math
+1[\hat{y}^{EXP016}_i \le 25] \cdot 1[\hat{r}_i > 0]
+\Rightarrow
+\alpha_i = 0.80
+```
+
+negative residual row:
+
+```math
+1[\hat{r}_i \le Q_{0.10}(\hat{r})]
+\Rightarrow
+\alpha_i = 1.25
+```
+
+high segment:
+
+```math
+g_i
+=
+1[\hat{y}^{EXP016}_i \ge 40]
+\cdot
+1[pack\_pressure_i \ge Q_{0.75}(pack\_pressure)]
+\cdot
+1[\hat{r}_i \ge Q_{0.90}(\hat{r})]
+\cdot
+1[scenario\_time\_idx_i \ge 20]
+```
+
+```math
+g_i = 1
+\Rightarrow
+\alpha_i = 1.65
+```
+
+segment-wise prediction:
+
+```math
+\hat{y}^{seg}_i
+=
+\max
+\left(
+0,
+\hat{y}^{EXP014}_i
++
+\alpha_i \cdot clip(\hat{r}_i, -16, 32)
+\right)
+```
+
+EXP-018 booster를 마지막에 유지한다.
+
+```math
+b_i
+=
+0.50
+\cdot
+clip(\max(0, \hat{r}_i), 0, 8)
+\cdot
+g_i
+```
+
+최종 예측:
+
+```math
+\hat{y}^{EXP019}_i
+=
+\max(0, \hat{y}^{seg}_i + b_i)
+```
+
+채택 후보:
+
+```text
+candidate = b1.10_low25a0.80_negq10a1.25_hi40pack_pressureq75_rq90t20a1.65_cap16_32_boost
+```
+
+EXP-018 대비 local 개선폭:
+
+```math
+\Delta_{scenario}
+=
+8.747884 - 8.749363
+=
+-0.001479
+```
+
+EXP-018 대비 layout stress 개선폭:
+
+```math
+\Delta_{layout}
+=
+8.779854 - 8.781616
+=
+-0.001762
+```
+
+현재 루트 `submission.csv`는 EXP-019 segment-wise residual scaling 결과다.
+
+```text
+sha256 = 6eeb599cf321e9147643b415bceb4bd2d0395387d06678f3e261edccaacfb841
+```
+
+EXP-019의 Public Score는 아직 미확인이다. 현재 확인된 최고 Public Score는 EXP-018의 `10.2060559807`이다.

@@ -248,9 +248,17 @@ make selective-aggressive-booster
 
 결과는 `reports/selective_aggressive_residual_booster_summary.*`와 `outputs/submissions/submission_exp018_selective_aggressive_residual_booster.csv`에 저장됩니다. 루트 `submission.csv`는 검증 후 EXP-018 후보 파일과 동일하게 전환했습니다.
 
+`EXP-019`에서 EXP-018을 기준으로 row 상태별 residual scaling alpha를 다르게 적용합니다.
+
+```bash
+make segment-wise-scaling
+```
+
+결과는 `reports/segment_wise_residual_scaling_summary.*`와 `outputs/submissions/submission_exp019_segment_wise_residual_scaling.csv`에 저장됩니다. 루트 `submission.csv`는 검증 후 EXP-019 후보 파일과 동일하게 전환했습니다.
+
 ## 다음 단계
 
-1. 현재 루트의 `submission.csv`는 `EXP-018 selective aggressive residual booster` 결과입니다.
+1. 현재 루트의 `submission.csv`는 `EXP-019 segment-wise residual scaling` 제출 후보입니다.
 2. 현재 최고 Public Score 기준 모델은 `EXP-018 selective aggressive residual booster`이며, 점수는 `10.2060559807`입니다.
 3. 직전 최고 `EXP-009`는 local scenario MAE `8.792140`, layout holdout MAE `8.798772`, Public Score `10.2511186749`였습니다.
 4. `EXP-010` 잔차 진단 결과, 실제 지연 `50분 이상` tail이 전체 MAE의 약 `4.141610 / 8.792140`을 차지하며 가장 큰 오차 원인입니다.
@@ -265,4 +273,5 @@ make selective-aggressive-booster
 13. EXP-016 Public Score는 `10.2066342670`로 EXP-015 대비 `-0.0039700529` 개선되어 현재 기준 모델로 채택합니다.
 14. EXP-018 selective aggressive residual booster는 EXP-016 대비 scenario MAE `8.750421 -> 8.749363`, layout stress delta `-0.001668`로 소폭 개선되어 제출 후보로 활성화했습니다.
 15. EXP-018 Public Score는 `10.2060559807`로 EXP-016 대비 `-0.0005782863` 개선되어 현재 기준 모델로 채택합니다.
-16. 다음 액션은 EXP-018 기준으로 더 과감한 segment-wise residual scaling 또는 residual model diversity를 검증하는 것입니다.
+16. EXP-019 segment-wise residual scaling은 EXP-018 대비 scenario MAE `8.749363 -> 8.747884`, layout stress delta `-0.001762`로 개선되어 제출 후보로 활성화했습니다.
+17. 다음 액션은 현재 루트 `submission.csv`를 제출해 Public Score를 확인하는 것입니다. 악화되면 EXP-018로 되돌리고, 개선되면 EXP-019를 새 기준으로 채택합니다.
