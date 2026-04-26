@@ -1000,4 +1000,20 @@ test_changed_rows = 417 / 50000
 sha256 = 585e98c859a5df79ec3a14c4c72e0e115f1323ea47686d13d7fd65a86601672a
 ```
 
-EXP-018의 Public Score는 아직 미확인이다. 현재 확인된 최고 Public Score는 EXP-016의 `10.2066342670`이다.
+Public Score:
+
+```math
+Public_{EXP018} = 10.2060559807
+```
+
+EXP-016 대비 Public 개선폭:
+
+```math
+\Delta_{Public}
+=
+10.2060559807 - 10.2066342670
+=
+-0.0005782863
+```
+
+현재 확인된 최고 Public Score는 EXP-018의 `10.2060559807`이다.

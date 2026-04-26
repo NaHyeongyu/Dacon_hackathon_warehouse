@@ -500,3 +500,13 @@
 - 제출 파일 상태: 루트 `submission.csv`를 `outputs/submissions/submission_exp018_selective_aggressive_residual_booster.csv`와 동일하게 전환했다. SHA-256은 `585e98c859a5df79ec3a14c4c72e0e115f1323ea47686d13d7fd65a86601672a`이다.
 - 해석: local scenario와 layout stress가 동시에 개선됐고 gate가 매우 좁아 제출할 가치는 있다. 다만 개선폭이 작고 test p99 `57.067927`, max `90.091449`로 EXP-016보다 상승했으므로, Public 확인 전까지 확인된 최고 기준은 EXP-016으로 유지한다.
 - 다음 단계: 현재 루트 `submission.csv`를 데이콘에 제출하고 Public Score를 공유받는다. 악화되면 EXP-016 제출 파일로 되돌리고, 개선되면 EXP-018을 새 기준으로 채택한다.
+
+### EXP-018 Public Score 리뷰
+
+- 작업 내용: 사용자가 공유한 `EXP-018 selective aggressive residual booster` Public Score `10.2060559807`을 기록했다.
+- 이유: EXP-018의 좁은 추가 residual booster가 실제 Public에서도 개선되는지 확인하고 기준 모델 채택 여부를 결정하기 위해서다.
+- 변경한 파일: `docs/31_exp018_public_review.md`, `README.md`, `agent.md`, `docs/brainstorming.md`, `docs/work_log.md`, `docs/14_mathematical_formulation.md`, `docs/30_selective_aggressive_residual_booster_results.md`
+- 검증 여부: Public Score 기록 및 개선폭 계산. 별도 모델 실행 검증은 없음.
+- 주요 결과: 직전 최고 `EXP-016` Public Score `10.2066342670` 대비 `-0.0005782863` 개선됐다. `EXP-015` 대비로는 `-0.0045483392`, `EXP-009` 대비로는 `-0.0450626942` 개선됐다.
+- 해석: EXP-018은 local scenario, layout stress, Public이 모두 같은 방향으로 개선됐으므로 현재 최고 기준 모델로 채택한다. 다만 개선폭이 매우 작아, 같은 형태의 gate 강화만 반복하면 기대 수익보다 Public/Private 분산 리스크가 커질 수 있다.
+- 다음 단계: EXP-018을 기준으로 유지하되, 다음 실험은 `EXP-019 segment-wise residual scaling` 또는 residual model diversity처럼 보정 구조 자체를 넓히는 방향으로 간다.

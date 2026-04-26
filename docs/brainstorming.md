@@ -1222,3 +1222,29 @@ sanity check:
 - `outputs/submissions/submission_exp018_selective_aggressive_residual_booster.csv`를 루트 `submission.csv`로 활성화한다.
 - Public Score가 개선되면 EXP-018을 기준 모델로 채택한다.
 - Public Score가 악화되면 EXP-016으로 되돌리고, 다음은 `EXP-019 segment-wise residual scaling` 또는 residual model diversity로 이동한다.
+
+### EXP-018 Public 결과 리뷰
+
+사용자가 제출 후 공유한 점수:
+
+- `EXP-018 selective aggressive residual booster`: `10.2060559807`
+- 기존 최고 `EXP-016 refined residual stacking`: `10.2066342670`
+
+계산:
+
+- 개선폭은 `10.2060559807 - 10.2066342670 = -0.0005782863`이다.
+- EXP-015 대비 개선폭은 `-0.0045483392`다.
+- EXP-009 대비 개선폭은 `-0.0450626942`다.
+
+현재 판단:
+
+- EXP-018은 Public에서도 개선됐다.
+- selective booster 방향은 유효하지만 개선폭은 매우 작다.
+- EXP-016 이후 남은 residual은 단일 gate로 더 밀어도 큰 폭의 개선을 얻기 어려워 보인다.
+- 같은 booster 조건을 조금씩 바꾸는 반복은 Public 과적합 리스크가 커질 수 있다.
+
+결정:
+
+- EXP-018을 현재 기준 모델로 채택한다.
+- 다음은 `EXP-019 segment-wise residual scaling` 또는 residual model diversity처럼 보정 구조를 바꾸는 실험을 우선한다.
+- 단순히 beta/cap을 더 올리는 방식은 보류한다.

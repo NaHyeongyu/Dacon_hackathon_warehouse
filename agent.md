@@ -58,7 +58,7 @@
 ## 현재 우선순위
 
 1. 현재 루트 `submission.csv`가 어떤 실험 결과인지 항상 확인한다.
-2. Public Score가 확인된 최고 기준은 `EXP-016 refined residual stacking`, 점수 `10.2066342670`이다.
-3. 현재 제출 대기 파일은 `EXP-018 selective aggressive residual booster`이다.
+2. Public Score가 확인된 최고 기준은 `EXP-018 selective aggressive residual booster`, 점수 `10.2060559807`이다.
+3. 현재 루트 제출 파일은 `EXP-018 selective aggressive residual booster`이다.
 4. 새 실험은 `scenario GroupKFold`, layout stress, test prediction distribution을 함께 보고 채택한다.
 5. Public 결과가 악화된 후보는 루트 제출 파일에서 되돌리고 이유를 기록한다.

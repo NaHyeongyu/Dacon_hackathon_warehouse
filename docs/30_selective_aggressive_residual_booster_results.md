@@ -51,6 +51,18 @@ test prediction distribution:
 
 EXP-018은 local scenario와 layout stress가 동시에 개선되어 제출 후보로 활성화한다. 다만 개선폭이 작고 test p99/max가 EXP-016보다 상승했으므로, Public 확인 전까지 확인된 최고 기준 모델은 EXP-016으로 유지한다.
 
+## Public Score
+
+제출 결과:
+
+```text
+EXP-018 Public Score = 10.2060559807
+EXP-016 Public Score = 10.2066342670
+delta = -0.0005782863
+```
+
+EXP-018은 Public에서도 소폭 개선되어 현재 기준 모델로 채택한다. 단, 개선폭이 매우 작으므로 다음 실험은 같은 gate를 미세 조정하기보다 segment-wise residual scaling이나 residual model diversity로 이동한다.
+
 ## 제출 파일
 
 ```text
@@ -59,4 +71,4 @@ submission.csv
 sha256 = 585e98c859a5df79ec3a14c4c72e0e115f1323ea47686d13d7fd65a86601672a
 ```
 
-다음 액션은 루트 `submission.csv`를 데이콘에 제출하고 Public Score를 확인하는 것이다.
+현재 루트 `submission.csv`는 EXP-018 결과이며, 현재 확인된 최고 Public Score는 `10.2060559807`이다.
