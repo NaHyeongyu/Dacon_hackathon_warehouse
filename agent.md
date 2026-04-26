@@ -59,6 +59,6 @@
 
 1. 현재 루트 `submission.csv`가 어떤 실험 결과인지 항상 확인한다.
 2. Public Score가 확인된 최고 기준은 `EXP-019 segment-wise residual scaling`, 점수 `10.2056838241`이다.
-3. 현재 루트 제출 파일은 `EXP-019 segment-wise residual scaling`이다.
+3. 현재 루트 제출 파일은 `EXP-020 risk-reduced segment scaling`이다.
 4. 새 실험은 `scenario GroupKFold`, layout stress, test prediction distribution을 함께 보고 채택한다.
 5. Public 결과가 악화된 후보는 루트 제출 파일에서 되돌리고 이유를 기록한다.

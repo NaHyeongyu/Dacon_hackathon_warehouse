@@ -1153,3 +1153,127 @@ EXP-018 대비 Public 개선폭:
 ```
 
 현재 확인된 최고 Public Score는 EXP-019의 `10.2056838241`이다.
+
+## EXP-020 Risk-Reduced Segment Scaling
+
+EXP-020은 EXP-019와 같은 segment-wise 구조를 유지하되, test max와 변경률을 낮추기 위해 일부 gate를 보수화한다.
+
+EXP-020 선택 후보의 alpha:
+
+```math
+\alpha_i = 1.10
+```
+
+low positive row:
+
+```math
+1[\hat{y}^{EXP016}_i \le 20] \cdot 1[\hat{r}_i > 0]
+\Rightarrow
+\alpha_i = 0.80
+```
+
+negative residual row:
+
+```math
+1[\hat{r}_i \le Q_{0.05}(\hat{r})]
+\Rightarrow
+\alpha_i = 1.25
+```
+
+high segment:
+
+```math
+g_i
+=
+1[\hat{y}^{EXP016}_i \ge 40]
+\cdot
+1[pack\_pressure_i \ge Q_{0.75}(pack\_pressure)]
+\cdot
+1[\hat{r}_i \ge Q_{0.90}(\hat{r})]
+\cdot
+1[scenario\_time\_idx_i \ge 20]
+```
+
+```math
+g_i = 1
+\Rightarrow
+\alpha_i = 1.45
+```
+
+segment-wise prediction:
+
+```math
+\hat{y}^{seg020}_i
+=
+\max
+\left(
+0,
+\hat{y}^{EXP014}_i
++
+\alpha_i \cdot clip(\hat{r}_i, -16, 32)
+\right)
+```
+
+EXP-018 booster는 유지한다.
+
+```math
+b_i
+=
+0.50
+\cdot
+clip(\max(0, \hat{r}_i), 0, 8)
+\cdot
+g_i
+```
+
+최종 예측:
+
+```math
+\hat{y}^{EXP020}_i
+=
+\max(0, \hat{y}^{seg020}_i + b_i)
+```
+
+채택 후보:
+
+```text
+candidate = b1.10_low20a0.80_negq5a1.25_hi40pack_pressureq75_rq90t20a1.45_cap16_32_boost
+```
+
+EXP-019 대비 local 변화:
+
+```math
+\Delta_{scenario,EXP019}
+=
+8.747963 - 8.747884
+=
++0.000079
+```
+
+EXP-018 대비 local 개선폭:
+
+```math
+\Delta_{scenario,EXP018}
+=
+8.747963 - 8.749363
+=
+-0.001400
+```
+
+EXP-019 대비 layout stress 변화:
+
+```math
+\Delta_{layout,EXP019}
+=
+8.780303 - 8.779854
+=
++0.000449
+```
+
+현재 루트 `submission.csv`는 EXP-020 risk-reduced segment scaling 결과다.
+
+```text
+sha256 = d8003554ea040bca3b64b3021d96d9856215ab9e5ca791d13256936b5b3dfb20
+```
+
+EXP-020의 Public Score는 아직 미확인이다. 현재 확인된 최고 Public Score는 EXP-019의 `10.2056838241`이다.

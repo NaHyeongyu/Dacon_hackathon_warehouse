@@ -256,9 +256,17 @@ make segment-wise-scaling
 
 결과는 `reports/segment_wise_residual_scaling_summary.*`와 `outputs/submissions/submission_exp019_segment_wise_residual_scaling.csv`에 저장됩니다. 루트 `submission.csv`는 검증 후 EXP-019 후보 파일과 동일하게 전환했습니다.
 
+`EXP-020`에서 EXP-019 구조를 유지하되 changed rate와 test max를 낮춘 risk-reduced 후보를 탐색합니다.
+
+```bash
+make risk-reduced-scaling
+```
+
+결과는 `reports/risk_reduced_segment_scaling_summary.*`와 `outputs/submissions/submission_exp020_risk_reduced_segment_scaling.csv`에 저장됩니다. 루트 `submission.csv`는 검증 후 EXP-020 후보 파일과 동일하게 전환했습니다.
+
 ## 다음 단계
 
-1. 현재 루트의 `submission.csv`는 `EXP-019 segment-wise residual scaling` 결과입니다.
+1. 현재 루트의 `submission.csv`는 `EXP-020 risk-reduced segment scaling` 제출 후보입니다.
 2. 현재 최고 Public Score 기준 모델은 `EXP-019 segment-wise residual scaling`이며, 점수는 `10.2056838241`입니다.
 3. 직전 최고 `EXP-009`는 local scenario MAE `8.792140`, layout holdout MAE `8.798772`, Public Score `10.2511186749`였습니다.
 4. `EXP-010` 잔차 진단 결과, 실제 지연 `50분 이상` tail이 전체 MAE의 약 `4.141610 / 8.792140`을 차지하며 가장 큰 오차 원인입니다.
@@ -275,4 +283,5 @@ make segment-wise-scaling
 15. EXP-018 Public Score는 `10.2060559807`로 EXP-016 대비 `-0.0005782863` 개선되어 현재 기준 모델로 채택합니다.
 16. EXP-019 segment-wise residual scaling은 EXP-018 대비 scenario MAE `8.749363 -> 8.747884`, layout stress delta `-0.001762`로 개선되어 제출 후보로 활성화했습니다.
 17. EXP-019 Public Score는 `10.2056838241`로 EXP-018 대비 `-0.0003721566` 개선되어 현재 기준 모델로 채택합니다.
-18. 다음 액션은 EXP-019 구조를 기준으로 유지하되, 변경 row 비율과 test max 리스크를 줄이는 후보를 탐색하는 것입니다.
+18. EXP-020 risk-reduced segment scaling은 EXP-019 대비 scenario MAE가 `+0.000079`로 거의 유지되고, EXP-018 대비 changed rate를 `0.312080 -> 0.247660`, test max를 `95.460754 -> 93.508280`로 낮춰 제출 후보로 활성화했습니다.
+19. 다음 액션은 현재 루트 `submission.csv`를 제출해 Public Score를 확인하는 것입니다. 악화되면 EXP-019로 되돌리고, 개선되면 EXP-020을 새 기준으로 채택합니다.

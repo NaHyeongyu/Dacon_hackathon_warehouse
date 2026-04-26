@@ -1,4 +1,4 @@
-.PHONY: check-data validation-baseline feature-baseline queue-ratio objective-comparison blending seed-ensemble seed-ensemble-context seed-ensemble-core15 scenario-context time-context-ablation error-diagnostics tail-aware selective-tail-gate refined-selective-tail-gate bin-residual-calibration residual-stacking refined-residual-stacking selective-aggressive-booster segment-wise-scaling submission submission-queue submission-l1 submission-context submission-blend
+.PHONY: check-data validation-baseline feature-baseline queue-ratio objective-comparison blending seed-ensemble seed-ensemble-context seed-ensemble-core15 scenario-context time-context-ablation error-diagnostics tail-aware selective-tail-gate refined-selective-tail-gate bin-residual-calibration residual-stacking refined-residual-stacking selective-aggressive-booster segment-wise-scaling risk-reduced-scaling submission submission-queue submission-l1 submission-context submission-blend
 
 check-data:
 	python3 -B scripts/check_data.py
@@ -59,6 +59,9 @@ selective-aggressive-booster:
 
 segment-wise-scaling:
 	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/segment_wise_residual_scaling_experiment.py
+
+risk-reduced-scaling:
+	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/risk_reduced_segment_scaling_experiment.py
 
 submission:
 	MPLCONFIGDIR=/tmp/matplotlib-cache ./.venv/bin/python -u -B scripts/make_submission.py

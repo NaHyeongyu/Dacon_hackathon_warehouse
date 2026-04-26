@@ -542,3 +542,25 @@
 - 주요 결과: 직전 최고 `EXP-018` Public Score `10.2060559807` 대비 `-0.0003721566` 개선됐다. `EXP-016` 대비로는 `-0.0009504429`, `EXP-009` 대비로는 `-0.0454348508` 개선됐다.
 - 해석: EXP-019는 local scenario, layout stress, Public이 모두 같은 방향으로 개선됐으므로 현재 최고 기준 모델로 채택한다. 다만 EXP-018 대비 개선폭이 작고 test row 변경률이 `31.208%`였으므로, 다음 실험은 더 과감한 확장보다 EXP-019의 리스크를 줄이는 방향이 낫다.
 - 다음 단계: EXP-019 구조를 유지하되 high segment alpha/cap/booster를 조금 줄인 후보나 residual model diversity를 보조 ranking signal로 쓰는 후보를 검증한다.
+
+### EXP-020 risk-reduced segment scaling 착수
+
+- 작업 내용: EXP-019 이후 변경률과 test max 리스크를 줄이는 risk-reduced segment-wise scaling 실험을 시작했다.
+- 이유: EXP-019가 Public에서 개선됐지만 개선폭이 `-0.0003721566`으로 작고 test row 변경률이 `31.208%`라, 같은 구조를 더 키우기보다 안정성을 개선하는 후보를 확인해야 하기 때문이다.
+- 변경 예정 파일: `scripts/risk_reduced_segment_scaling_experiment.py`, `Makefile`, `docs/34_risk_reduced_segment_scaling_results.md`, `docs/brainstorming.md`, `docs/work_log.md`, `docs/14_mathematical_formulation.md`, `README.md`, `agent.md`
+- 검증 계획: EXP-018/EXP-019 재현성 확인, scenario GroupKFold, layout stress, test prediction distribution, 제출 파일 sanity check를 함께 확인한다.
+- 채택 기준: EXP-018 대비 scenario MAE 개선, EXP-019 대비 local 손실 `+0.00075` 이하, layout stress 악화 `+0.001` 이하, test max `94` 이하 또는 changed rate 감소를 우선 기준으로 둔다.
+
+### EXP-020 risk-reduced segment scaling 구현 및 루트 활성화
+
+- 작업 내용: EXP-019 구조를 유지하되 low cutoff, negative residual quantile/alpha, high alpha, cap, booster 여부를 주변부에서 탐색하는 EXP-020 실험을 구현하고 실행했다.
+- 이유: EXP-019는 Public에서 개선됐지만 test row 변경률 `31.208%`, test max `95.460754`로 Private 분산 리스크가 남아 있어, local 이득을 대부분 유지하면서 risk distribution을 낮추는 후보를 찾기 위해서다.
+- 변경한 파일: `scripts/risk_reduced_segment_scaling_experiment.py`, `Makefile`, `docs/34_risk_reduced_segment_scaling_results.md`, `docs/brainstorming.md`, `docs/work_log.md`, `docs/14_mathematical_formulation.md`, `README.md`, `agent.md`
+- 생성한 결과 파일: `reports/risk_reduced_segment_scaling_summary.csv`, `reports/risk_reduced_segment_scaling_summary.json`, `reports/risk_reduced_segment_scaling_summary.md`, `outputs/submissions/submission_exp020_risk_reduced_segment_scaling.csv`
+- 검증 여부: `py_compile`, `make risk-reduced-scaling`, EXP-019 재구성 예측과 기존 EXP-019 제출 파일 동일성 확인, 제출 파일 행 수/컬럼/ID 순서/결측/음수 sanity check를 실행했다.
+- 실행 메모: 첫 실행은 q05/q85 threshold가 기존 EXP-019 helper에 없어 중단됐고, EXP-020 전용 threshold builder를 추가해 재실행했다.
+- 주요 결과: 선택 후보는 `b1.10_low20a0.80_negq5a1.25_hi40pack_pressureq75_rq90t20a1.45_cap16_32_boost`이다. EXP-019 대비 scenario MAE는 `8.747884 -> 8.747963`으로 `+0.000079` 손실이고, EXP-018 대비로는 `-0.001400` 개선을 유지했다.
+- layout/risk: EXP-019 대비 layout stress delta는 `+0.000449`로 허용 범위 안이며, EXP-018 대비 changed rate는 `0.247660`, EXP-019 대비 changed rate는 `0.072760`, test p99는 `57.569044`, max는 `93.508280`이다.
+- 제출 파일 상태: 루트 `submission.csv`를 `outputs/submissions/submission_exp020_risk_reduced_segment_scaling.csv`와 동일하게 전환했다. SHA-256은 `d8003554ea040bca3b64b3021d96d9856215ab9e5ca791d13256936b5b3dfb20`이다.
+- 해석: EXP-020은 EXP-019보다 local은 아주 소폭 나빠지지만, test max와 변경률 리스크를 의미 있게 낮춘다. Public 확인 전까지 확인된 최고 기준은 EXP-019로 유지한다.
+- 다음 단계: 현재 루트 `submission.csv`를 데이콘에 제출하고 Public Score를 공유받는다. 악화되면 EXP-019로 되돌리고, 개선되면 EXP-020을 새 기준으로 채택한다.

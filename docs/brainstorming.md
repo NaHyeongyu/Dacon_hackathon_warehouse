@@ -1346,3 +1346,67 @@ sanity check:
 - EXP-019를 현재 기준 모델로 채택한다.
 - 같은 구조에서 high alpha `1.65 -> 1.45`, cap `16/32 -> 12/24`, booster on/off를 비교해 리스크를 낮춘 후보를 검토한다.
 - residual model diversity는 다음 보조 방향으로 둔다.
+
+### EXP-020 Risk-Reduced Segment Scaling 계획
+
+논의한 질문:
+
+- EXP-019가 Public에서 개선됐지만 test row 변경률 `31.208%`, test max `95.460754`가 부담이다.
+- EXP-019 local 개선을 대부분 유지하면서 변경률과 max를 낮춘 후보가 Public/Private 안정성에 더 유리할 수 있는가?
+
+가설:
+
+- EXP-019의 핵심 이득은 late/high-pressure/high-residual segment를 더 강하게 보정한 데서 나왔다.
+- 하지만 high alpha `1.65`, negative alpha `1.25`, booster on 조합은 test max와 변경률을 같이 올렸다.
+- high alpha를 `1.45~1.55`로 낮추고, negative alpha 또는 low positive cutoff를 완화하면 local 이득은 일부 줄지만 분산 리스크가 낮아질 수 있다.
+
+실험 구조:
+
+- EXP-019와 같은 EXP-014 base, compact_l1 residual model, segment-wise alpha 구조를 사용한다.
+- EXP-019 후보 주변부만 탐색한다.
+- 비교 기준은 둘로 나눈다.
+  - 성능 기준: EXP-019 대비 local 손실이 작고, EXP-018 대비로는 여전히 개선
+  - 리스크 기준: EXP-019 대비 test max 또는 EXP-018 대비 changed rate 감소
+
+채택 기준:
+
+- EXP-018 대비 scenario MAE는 `-0.0006` 이하로 개선되어야 한다.
+- EXP-019 대비 scenario MAE 손실은 `+0.00075` 이하로 제한한다.
+- layout stress는 EXP-019 대비 `+0.001`보다 많이 악화되면 보류한다.
+- test max는 우선 `94` 이하 후보를 선호한다.
+- EXP-018 대비 changed rate는 `0.25` 이하 후보를 선호한다.
+
+결정:
+
+- EXP-020 risk-reduced segment-wise scaling을 구현한다.
+- 통과 후보가 나오면 루트 `submission.csv`를 EXP-020으로 전환하되, Public 확인 전까지 기준 모델은 EXP-019로 유지한다.
+
+### EXP-020 Risk-Reduced Segment Scaling 결과 판단
+
+논의한 질문:
+
+- EXP-019의 Public 개선을 유지하면서 changed rate와 test max를 낮춘 후보를 만들 수 있는가?
+- local MAE가 아주 조금 나빠지더라도 Private 안정성 측면에서 제출할 가치가 있는가?
+
+실험 결과:
+
+- 후보 수는 4,608개다.
+- 선택 후보는 `b1.10_low20a0.80_negq5a1.25_hi40pack_pressureq75_rq90t20a1.45_cap16_32_boost`이다.
+- EXP-019와 비교하면 low cutoff를 `25 -> 20`, negative residual quantile을 `q10 -> q5`, high alpha를 `1.65 -> 1.45`로 낮춘 후보다.
+- EXP-019 대비 scenario MAE는 `8.747884 -> 8.747963`, `+0.000079` 손실이다.
+- EXP-018 대비 scenario MAE는 `-0.001400` 개선을 유지한다.
+- EXP-019 대비 layout stress delta는 `+0.000449`다.
+- EXP-018 대비 changed rate는 `0.247660`, EXP-019 대비 changed rate는 `0.072760`이다.
+- test p99는 `57.949697 -> 57.569044`, test max는 `95.460754 -> 93.508280`으로 낮아졌다.
+
+현재 판단:
+
+- EXP-020은 순수 local 최적 후보가 아니다.
+- 대신 EXP-019 대비 local 손실이 매우 작고, test max와 변경률 리스크가 확실히 줄었다.
+- Public에서 EXP-019가 아주 소폭 개선에 그쳤으므로, risk-reduced 후보가 Public/Private 안정성에서 더 나을 가능성을 검증할 가치가 있다.
+
+결정:
+
+- `outputs/submissions/submission_exp020_risk_reduced_segment_scaling.csv`를 루트 `submission.csv`로 활성화한다.
+- Public Score가 개선되면 EXP-020을 기준 모델로 채택한다.
+- Public Score가 악화되면 EXP-019로 되돌린다.
